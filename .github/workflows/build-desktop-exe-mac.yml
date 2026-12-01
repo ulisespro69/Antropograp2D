@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main, master, tests ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-windows-exe:
     runs-on: windows-latest
@@ -39,7 +43,8 @@ jobs:
           if-no-files-found: error
 
   build-macos-dmg:
-    runs-on: macos-latest
+    needs: build-windows-exe
+    runs-on: macos-15
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:

@@ -1,0 +1,70 @@
+name: Build Apple iOS (.ipa / Xcode)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master, tests ]
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm install
+
+      - name: Typecheck, build web app, and prepare Capacitor iOS
+        run: |
+          npm run lint
+          npm run build
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+
+      - name: Build unsigned iOS Archive & IPA
+        working-directory: ios/App
+        run: |
+          xcodebuild \
+            -resolvePackageDependencies \
+            -project App.xcodeproj \
+            -scheme App \
+            -destination 'generic/platform=iOS'
+
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            archive
+
+          mkdir -p build/ipa/Payload ../../release
+          cp -R build/App.xcarchive/Products/Applications/App.app build/ipa/Payload/
+          OUT_IPA="$(cd ../../release && pwd)/Antropograp2D-iOS-unsigned.ipa"
+          (cd build/ipa && zip -ry "$OUT_IPA" Payload)
+
+      - name: Upload iOS .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Antropograp2D-iOS-ipa
+          path: release/Antropograp2D-iOS-unsigned.ipa
+          if-no-files-found: error

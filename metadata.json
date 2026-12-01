@@ -1,0 +1,8 @@
+{
+  "name": "Antropograp2D",
+  "description": "El objetivo de esta aplicación es evaluar al atleta antes y durante el proceso, el cual es determinar factores en lo cual podemos apoyar a identificar si nuestro atleta cumple o se acerca a las características específicas del deporte y potencializar su desempeño en el deporte a partir de su morfología.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

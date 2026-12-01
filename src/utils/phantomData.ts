@@ -1,0 +1,401 @@
+export const PHANTOM_TABLE = [{
+  category: "Básicos",
+  name: "Masa corporal",
+  unit: "kg",
+  p: 64.58,
+  s: 8.6,
+  d: 3
+}, {
+  category: "Básicos",
+  name: "Estatura",
+  unit: "cm",
+  p: 170.18,
+  s: 6.29,
+  d: 1
+}, {
+  category: "Básicos",
+  name: "Talla sentado",
+  unit: "cm",
+  p: 89.92,
+  s: 4.5,
+  d: 1
+}, {
+  category: "Básicos",
+  name: "Envergadura",
+  unit: "cm",
+  p: 172.35,
+  s: 7.41,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Brazo",
+  unit: "cm",
+  p: 32.53,
+  s: 1.77,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Antebrazo",
+  unit: "cm",
+  p: 24.57,
+  s: 1.37,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Mano",
+  unit: "cm",
+  p: 18.85,
+  s: .85,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Ilioespinal",
+  unit: "cm",
+  p: 94.11,
+  s: 4.71,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Trocantérea",
+  unit: "cm",
+  p: 86.4,
+  s: 4.32,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Troc.-tibial lateral",
+  unit: "cm",
+  p: 41.37,
+  s: 2.48,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Tibial lateral",
+  unit: "cm",
+  p: 44.82,
+  s: 2.56,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Tibia",
+  unit: "cm",
+  p: 36.81,
+  s: 2.1,
+  d: 1
+}, {
+  category: "Longitudes",
+  name: "Pie",
+  unit: "cm",
+  p: 25.5,
+  s: 1.16,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Biacromial",
+  unit: "cm",
+  p: 38.04,
+  s: 1.92,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Tórax TV (transverso)",
+  unit: "cm",
+  p: 27.92,
+  s: 1.74,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Tórax anteroposterior",
+  unit: "cm",
+  p: 17.5,
+  s: 1.38,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Bi-iliocrestídeo",
+  unit: "cm",
+  p: 28.84,
+  s: 1.75,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Humeral",
+  unit: "cm",
+  p: 6.48,
+  s: .35,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Femoral",
+  unit: "cm",
+  p: 9.52,
+  s: .48,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Muñeca",
+  unit: "cm",
+  p: 5.21,
+  s: .28,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Tobillo",
+  unit: "cm",
+  p: 6.68,
+  s: .36,
+  d: 1
+}, {
+  category: "Diámetros",
+  name: "Mano",
+  unit: "cm",
+  p: 8.28,
+  s: .5,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Cabeza",
+  unit: "cm",
+  p: 56,
+  s: 1.44,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Cuello",
+  unit: "cm",
+  p: 34.91,
+  s: 1.73,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Brazo",
+  unit: "cm",
+  p: 26.89,
+  s: 2.33,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Brazo flexionado",
+  unit: "cm",
+  p: 29.41,
+  s: 2.37,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Antebrazo",
+  unit: "cm",
+  p: 25.13,
+  s: 1.41,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Muñeca",
+  unit: "cm",
+  p: 16.35,
+  s: .72,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Tórax",
+  unit: "cm",
+  p: 87.86,
+  s: 5.18,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Cintura",
+  unit: "cm",
+  p: 71.91,
+  s: 4.45,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Cadera",
+  unit: "cm",
+  p: 94.67,
+  s: 5.58,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Muslo máximo",
+  unit: "cm",
+  p: 55.82,
+  s: 4.23,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Muslo medio",
+  unit: "cm",
+  p: 53.2,
+  s: 4.56,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Pantorrilla",
+  unit: "cm",
+  p: 35.25,
+  s: 2.3,
+  d: 1
+}, {
+  category: "Perímetros",
+  name: "Tobillo",
+  unit: "cm",
+  p: 21.71,
+  s: 1.33,
+  d: 1
+}, {
+  category: "Pliegues",
+  name: "Tríceps",
+  unit: "mm",
+  p: 15.4,
+  s: 4.47,
+  d: 0
+}, {
+  category: "Pliegues",
+  name: "Subescapular",
+  unit: "mm",
+  p: 17.2,
+  s: 5.07,
+  d: 0
+}, {
+  category: "Pliegues",
+  name: "Bíceps",
+  unit: "mm",
+  p: 8,
+  s: 2,
+  d: 0
+}, {
+  category: "Pliegues",
+  name: "Cresta ilíaca",
+  unit: "mm",
+  p: 22.4,
+  s: 6.8,
+  d: 0
+}, {
+  category: "Pliegues",
+  name: "Supraespinal",
+  unit: "mm",
+  p: 15.4,
+  s: 4.47,
+  d: 0
+}, {
+  category: "Pliegues",
+  name: "Abdominal",
+  unit: "mm",
+  p: 25.4,
+  s: 7.78,
+  d: 0
+}, {
+  category: "Pliegues",
+  name: "Muslo medial (frontal)",
+  unit: "mm",
+  p: 27,
+  s: 8.33,
+  d: 0
+}, {
+  category: "Pliegues",
+  name: "Pantorrilla",
+  unit: "mm",
+  p: 16,
+  s: 4.67,
+  d: 0
+}, {
+  category: "Perímetros corregidos",
+  name: "Brazo relajado",
+  unit: "cm",
+  p: 22.05,
+  s: 1.91,
+  d: 1
+}, {
+  category: "Perímetros corregidos",
+  name: "Pectoral (Tórax)",
+  unit: "cm",
+  p: 82.46,
+  s: 4.86,
+  d: 1
+}, {
+  category: "Perímetros corregidos",
+  name: "Muslo",
+  unit: "cm",
+  p: 47.34,
+  s: 3.59,
+  d: 1
+}, {
+  category: "Perímetros corregidos",
+  name: "Pantorrilla",
+  unit: "cm",
+  p: 30.22,
+  s: 1.97,
+  d: 1
+}, {
+  category: "Masas 4C",
+  name: "Grasa",
+  unit: "kg",
+  p: 12.3,
+  s: 3.25,
+  d: 3
+}, {
+  category: "Masas 4C",
+  name: "Porcentaje graso",
+  unit: "%",
+  p: 18.78,
+  s: 5.2,
+  d: 0
+}, {
+  category: "Masas 4C",
+  name: "Ósea",
+  unit: "kg",
+  p: 10.49,
+  s: 1.57,
+  d: 3
+}, {
+  category: "Masas 4C",
+  name: "Muscular",
+  unit: "kg",
+  p: 25.55,
+  s: 2.99,
+  d: 3
+}, {
+  category: "Masas 4C",
+  name: "Residual",
+  unit: "kg",
+  p: 16.41,
+  s: 1.9,
+  d: 3
+}, {
+  category: "Masas 5C",
+  name: "Adiposa",
+  unit: "kg",
+  p: 25.6,
+  s: 5.85,
+  d: 3
+}, {
+  category: "Masas 5C",
+  name: "Ósea: Cabeza",
+  unit: "kg",
+  p: 1.2,
+  s: .18,
+  d: 0
+}, {
+  category: "Masas 5C",
+  name: "Ósea: Cuerpo",
+  unit: "kg",
+  p: 6.7,
+  s: 1.34,
+  d: 3
+}, {
+  category: "Masas 5C",
+  name: "Muscular",
+  unit: "kg",
+  p: 24.5,
+  s: 5.4,
+  d: 3
+}, {
+  category: "Masas 5C",
+  name: "Residual",
+  unit: "kg",
+  p: 6.1,
+  s: 1.24,
+  d: 3
+}];
+

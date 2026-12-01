@@ -1,0 +1,72 @@
+name: Build Desktop Apps (Windows .exe & Apple macOS .dmg)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master, tests ]
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck and build web app
+        run: |
+          npm run lint
+          npm run build
+
+      - name: Build Windows .exe (Installer & Portable)
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Upload Windows .exe artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Antropograp2D-Windows-exe
+          path: |
+            release/*.exe
+          if-no-files-found: error
+
+  build-macos-dmg:
+    runs-on: macos-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck and build web app
+        run: |
+          npm run lint
+          npm run build
+
+      - name: Build Apple macOS .dmg & .zip
+        run: npx electron-builder --mac --publish never
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Antropograp2D-macOS-Apple
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error

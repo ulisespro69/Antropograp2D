@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Antropograp2D</string>
+    <string name="title_activity_main">Antropograp2D</string>
+    <string name="package_name">com.antropograp2d.isak</string>
+    <string name="custom_url_scheme">com.antropograp2d.isak</string>
+</resources>

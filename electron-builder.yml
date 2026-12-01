@@ -1,0 +1,49 @@
+appId: com.antropograp2d.isak
+productName: Antropograp2D
+copyright: Copyright © 2026 A|SCIENCE
+directories:
+  output: release
+  buildResources: electron/resources
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+asarUnpack:
+  - electron/resources/**
+win:
+  icon: electron/resources/icon.ico
+  signExecutable: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  artifactName: "${productName}-${version}-Windows-Setup-${arch}.${ext}"
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Antropograp2D
+portable:
+  artifactName: "${productName}-${version}-Windows-Portable-${arch}.${ext}"
+mac:
+  category: public.app-category.healthcare-fitness
+  icon: electron/resources/icon.png
+  identity: null
+  artifactName: "${productName}-${version}-macOS-${arch}.${ext}"
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+dmg:
+  title: Antropograp2D

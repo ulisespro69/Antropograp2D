@@ -1,0 +1,2213 @@
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  Footer,
+  ImageRun,
+  LineRuleType,
+  Packer,
+  PageNumber,
+  Paragraph,
+  Table,
+  TableCell,
+  TableLayoutType,
+  TableRow,
+  TextRun,
+  WidthType,
+  ShadingType,
+} from 'docx';
+import { BodyDepths, BodyDimensions, IsakProfile, LandmarkId, Point2D } from '../types/anthropometry';
+import { computeBodyDimensions } from './geometry';
+import {
+  classifySomatotypeComponents,
+  computeFatFormulas,
+  computeFiveComponent,
+  computeFourComponent,
+  computeSomatotype,
+  FatFormulaResult,
+  FiveComponentCalcResult,
+  FourComponentCalcResult,
+  SomatotypeCalcResult,
+  syncLandmarksFromIsak,
+} from './isakCalculations';
+import { ExtendedSportProfile } from './mexicoSportsData';
+import { computePhv, PhvResult } from './phvCalculations';
+import { saveOrShareBlob } from './nativeFileExport';
+import { UserEvaluationRecord } from './userFoldersStorage';
+
+export interface MonthlyGroupRow {
+  key: keyof IsakProfile;
+  label: string;
+  unit: string;
+  currentValue: string;
+}
+
+export interface MonthlyGroup {
+  category: string;
+  rows: MonthlyGroupRow[];
+}
+
+export interface ProportionalityReportItem {
+  indexName: string;
+  resultValue: string;
+  classification: string;
+  sports: string[];
+}
+
+export interface ReportPayload {
+  isakProfile: IsakProfile;
+  landmarks: Record<LandmarkId, Point2D>;
+  dimensions: BodyDimensions;
+  monthlyGroups: MonthlyGroup[];
+  historicalRecords?: UserEvaluationRecord[];
+  phvData?: PhvResult;
+  fourComponent: FourComponentCalcResult;
+  selectedFatFormulaId: string;
+  selectedFatFormula?: FatFormulaResult;
+  sumThreeSkinfolds?: number;
+  sumSixSkinfolds?: number;
+  fatFormulas?: FatFormulaResult[];
+  fiveComponent: FiveComponentCalcResult;
+  proportionalities: ProportionalityReportItem[];
+  somatotype: SomatotypeCalcResult;
+  selectedSport: ExtendedSportProfile;
+  trialProfileMode?: 'restricted' | 'complete';
+}
+
+export interface PngRenderResult {
+  dataUrl: string;
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+}
+
+export function dataUrlToUint8Array(dataUrl: string): Uint8Array {
+  const base64 = dataUrl.split(",")[1] || "";
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+/**
+* Renderiza la silueta antropométrica 2D en papel milimetrado sobre un Canvas de alta resolución
+*/
+export function renderSilhouetteToPng(
+  landmarks: Record<LandmarkId, Point2D>,
+  dims: BodyDimensions,
+  _isakProfile: IsakProfile,
+): PngRenderResult {
+  const width = 760;
+  const height = 960;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return {
+    dataUrl: "data:image/png;base64,",
+    bytes: new Uint8Array(),
+    width,
+    height
+  };
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  const scale = 840 / (Math.max(175, dims.totalHeight || landmarks.N.y || 175) + 15);
+  const originX = width / 2;
+  const originY = 895;
+  const toX = (cmX: number) => originX + cmX * scale;
+  const toY = (cmY: number) => originY - cmY * scale;
+  const minCmX = Math.floor(-380 / scale);
+  const maxCmX = Math.ceil(380 / scale);
+  const maxCmY = Math.ceil(originY / scale);
+  ctx.strokeStyle = "rgba(2, 132, 199, 0.14)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = Math.floor(minCmX / 5) * 5; x <= maxCmX; x += 5) {
+    if (x % 25 === 0) continue;
+    const sx = toX(x);
+    ctx.moveTo(sx, 0);
+    ctx.lineTo(sx, height);
+  }
+  for (let y = 0; y <= maxCmY; y += 5) {
+    if (y % 25 === 0) continue;
+    const sy = toY(y);
+    ctx.moveTo(0, sy);
+    ctx.lineTo(width, sy);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(3, 105, 161, 0.30)";
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  for (let x = Math.floor(minCmX / 25) * 25; x <= maxCmX; x += 25) {
+    const sx = toX(x);
+    ctx.moveTo(sx, 0);
+    ctx.lineTo(sx, height);
+  }
+  for (let y = 0; y <= maxCmY; y += 25) {
+    const sy = toY(y);
+    ctx.moveTo(0, sy);
+    ctx.lineTo(width, sy);
+  }
+  ctx.stroke();
+  ctx.save();
+  ctx.strokeStyle = "rgba(2, 132, 199, 0.55)";
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(originX, 24);
+  ctx.lineTo(originX, originY);
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(30, originY);
+  ctx.lineTo(730, originY);
+  ctx.stroke();
+  const pts = landmarks;
+  const sN = {
+    x: toX(pts.N.x),
+    y: toY(pts.N.y)
+  };
+  const sA = {
+    x: toX(pts.A.x),
+    y: toY(pts.A.y)
+  };
+  const sB = {
+    x: toX(pts.B.x),
+    y: toY(pts.B.y)
+  };
+  const sC = {
+    x: toX(pts.C.x),
+    y: toY(pts.C.y)
+  };
+  const sD = {
+    x: toX(pts.D.x),
+    y: toY(pts.D.y)
+  };
+  const sE = {
+    x: toX(pts.E.x),
+    y: toY(pts.E.y)
+  };
+  const sF = {
+    x: toX(pts.F.x),
+    y: toY(pts.F.y)
+  };
+  const sG = {
+    x: toX(pts.G.x),
+    y: toY(pts.G.y)
+  };
+  const sH = {
+    x: toX(pts.H.x),
+    y: toY(pts.H.y)
+  };
+  const sI = {
+    x: toX(pts.I.x),
+    y: toY(pts.I.y)
+  };
+  const sJ = {
+    x: toX(pts.J.x),
+    y: toY(pts.J.y)
+  };
+  const sML = {
+    x: toX(pts.M_L.x),
+    y: toY(pts.M_L.y)
+  };
+  const sMR = {
+    x: toX(pts.M_R.x),
+    y: toY(pts.M_R.y)
+  };
+  const sK = {
+    x: toX(pts.K.x),
+    y: toY(pts.K.y)
+  };
+  const sL = {
+    x: toX(pts.L.x),
+    y: toY(pts.L.y)
+  };
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(sA.x, sA.y);
+  ctx.lineTo(sB.x, sB.y);
+  ctx.lineTo(sD.x, sD.y);
+  ctx.lineTo(sC.x, sC.y);
+  ctx.closePath();
+  ctx.stroke();
+  const shoulderMidY = (sA.y + sB.y) / 2;
+  const shoulderMidX = (sA.x + sB.x) / 2;
+  const headRadiusPx = Math.abs(shoulderMidY - sN.y) / 2;
+  const headCenterY = (sN.y + shoulderMidY) / 2;
+  ctx.beginPath();
+  ctx.arc(shoulderMidX, headCenterY, headRadiusPx, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sA.x, sA.y);
+  ctx.lineTo(sE.x, sE.y);
+  ctx.lineTo(sG.x, sG.y);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sB.x, sB.y);
+  ctx.lineTo(sF.x, sF.y);
+  ctx.lineTo(sH.x, sH.y);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sC.x, sC.y);
+  ctx.lineTo(sI.x, sI.y);
+  ctx.lineTo(sML.x, sML.y);
+  ctx.lineTo(sK.x, sK.y);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sD.x, sD.y);
+  ctx.lineTo(sJ.x, sJ.y);
+  ctx.lineTo(sMR.x, sMR.y);
+  ctx.lineTo(sL.x, sL.y);
+  ctx.stroke();
+  [{
+    label: "N",
+    ...sN
+  }, {
+    label: "A",
+    ...sA
+  }, {
+    label: "B",
+    ...sB
+  }, {
+    label: "C",
+    ...sC
+  }, {
+    label: "D",
+    ...sD
+  }, {
+    label: "E",
+    ...sE
+  }, {
+    label: "F",
+    ...sF
+  }, {
+    label: "G",
+    ...sG
+  }, {
+    label: "H",
+    ...sH
+  }, {
+    label: "I",
+    ...sI
+  }, {
+    label: "J",
+    ...sJ
+  }, {
+    label: "M",
+    ...sML
+  }, {
+    label: "M",
+    ...sMR
+  }, {
+    label: "K",
+    ...sK
+  }, {
+    label: "L",
+    ...sL
+  }].forEach(n => {
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, 12.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#0284c7";
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(n.label, n.x, n.y + .5);
+  });
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 13px sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText("Silueta Antropométrica 2D · Papel Milimetrado (1 cuadro = 5 cm)", 20, 16);
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 758, 958);
+  const dataUrl = canvas.toDataURL("image/png");
+  return {
+    dataUrl,
+    bytes: dataUrlToUint8Array(dataUrl),
+    width,
+    height
+  };
+}
+/**
+* Renderiza la Somatocarta 2D oficial de Heath-Carter en un Canvas de alta resolución
+*/
+export function renderSomatochartToPng(
+  somatotype: SomatotypeCalcResult,
+  selectedSport?: ExtendedSportProfile,
+): PngRenderResult {
+  const width = 870;
+  const height = 705;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return {
+    dataUrl: "data:image/png;base64,",
+    bytes: new Uint8Array(),
+    width,
+    height
+  };
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  ctx.translate(-65, -175);
+  const centerX = 500;
+  const centerY = 607.5;
+  const scaleX = 50.588235;
+  const scaleY = 30.714286;
+  const grad = ctx.createRadialGradient(centerX, 582.5, 30, centerX, 582.5, 390);
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(.75, "#f8fafc");
+  grad.addColorStop(1, "#f1f5f9");
+  ctx.beginPath();
+  ctx.moveTo(500, 238.92857142857144);
+  ctx.quadraticCurveTo(125, 470, 196.47058823529414, 791.7857142857142);
+  ctx.quadraticCurveTo(500, 853.22, 803.5294117647059, 791.7857142857142);
+  ctx.quadraticCurveTo(875, 470, 500, 238.92857142857144);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = "#0f172a";
+  ctx.stroke();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.moveTo(centerX, centerY);
+  ctx.lineTo(centerX, 238.9);
+  ctx.moveTo(centerX, centerY);
+  ctx.lineTo(196.5, 791.8);
+  ctx.moveTo(centerX, centerY);
+  ctx.lineTo(803.5, 791.8);
+  ctx.stroke();
+  ctx.save();
+  ctx.setLineDash([6, 5]);
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = "#64748b";
+  ctx.beginPath();
+  ctx.moveTo(centerX, centerY);
+  ctx.lineTo(centerX, 821.8);
+  ctx.moveTo(centerX, centerY);
+  ctx.lineTo(738, 475);
+  ctx.moveTo(centerX, centerY);
+  ctx.lineTo(262, 475);
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.5;
+  ctx.fillStyle = "#1e293b";
+  ctx.font = "bold 12px sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  [-6, -4, -2, 2, 4, 6, 8, 10].forEach(val => {
+    const yPos = centerY - val * scaleY;
+    ctx.beginPath();
+    ctx.moveTo(493, yPos);
+    ctx.lineTo(507, yPos);
+    ctx.stroke();
+    ctx.fillText(val > 0 ? `+${val}` : String(val), 511, yPos);
+  });
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  [-6, -4, -2, 2, 4, 6].forEach(val => {
+    const xPos = centerX + val * scaleX;
+    ctx.beginPath();
+    ctx.moveTo(xPos, 600.5);
+    ctx.lineTo(xPos, 614.5);
+    ctx.stroke();
+    ctx.fillText(val > 0 ? `+${val}` : String(val), xPos, 617.5);
+  });
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 4, 0, Math.PI * 2);
+  ctx.fillStyle = "#0f172a";
+  ctx.fill();
+  ctx.fillStyle = "#334155";
+  ctx.font = "bold 12.5px sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillText("(0, 0)", 490, 615.5);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "900 18px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("MESOMORFIA", 500, 210);
+  ctx.save();
+  ctx.translate(160, 826);
+  ctx.rotate(30 * Math.PI / 180);
+  ctx.font = "900 16.5px sans-serif";
+  ctx.fillText("ENDOMORFIA", 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(840, 826);
+  ctx.rotate(-30 * Math.PI / 180);
+  ctx.font = "900 16.5px sans-serif";
+  ctx.fillText("ECTOMORFIA", 0, 0);
+  ctx.restore();
+  const athX = somatotype?.x ?? 0;
+  const athY = somatotype?.y ?? 0;
+  const athScreenX = centerX + athX * scaleX;
+  const athScreenY = centerY - athY * scaleY;
+  const hasValidCoords = typeof somatotype?.x === "number" && typeof somatotype?.y === "number" && !isNaN(somatotype.x) && !isNaN(somatotype.y);
+  const hasSportTarget = selectedSport && typeof selectedSport.targetEndo === "number" && typeof selectedSport.targetMeso === "number" && typeof selectedSport.targetEcto === "number";
+  const sportX = hasSportTarget ? Number((selectedSport.targetEcto - selectedSport.targetEndo).toFixed(2)) : 0;
+  const sportY = hasSportTarget ? Number((2 * selectedSport.targetMeso - (selectedSport.targetEndo + selectedSport.targetEcto)).toFixed(2)) : 0;
+  const sportScreenX = centerX + sportX * scaleX;
+  const sportScreenY = centerY - sportY * scaleY;
+  if (hasValidCoords && hasSportTarget) {
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(athScreenX, athScreenY);
+    ctx.lineTo(sportScreenX, sportScreenY);
+    ctx.stroke();
+    ctx.restore();
+    const dist = Math.sqrt(Math.pow(athX - sportX, 2) + Math.pow(athY - sportY, 2)).toFixed(2);
+    const midX = (athScreenX + sportScreenX) / 2;
+    const midY = (athScreenY + sportScreenY) / 2 - 14;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(midX - 50, midY - 13, 100, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#1d4ed8";
+    ctx.font = "bold 13.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`d = ${dist}`, midX, midY);
+  }
+  if (hasSportTarget && selectedSport) {
+    ctx.beginPath();
+    ctx.arc(sportScreenX, sportScreenY, 22, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(37, 99, 235, 0.22)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sportScreenX, sportScreenY, 11, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#2563eb";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sportScreenX, sportScreenY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#2563eb";
+    ctx.fill();
+    const rawSportName = selectedSport.name.replace(/\s*\([MF]\)$/i, "").trim();
+    const labelName = rawSportName.length > 24 ? `${rawSportName.slice(0, 22)}…` : rawSportName;
+    ctx.font = "bold 14px sans-serif";
+    const boxW = Math.max(120, ctx.measureText(labelName).width + 24);
+    ctx.fillStyle = "#1d4ed8";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(sportScreenX - boxW / 2, sportScreenY + 16, boxW, 28, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(labelName, sportScreenX, sportScreenY + 30);
+  }
+  if (hasValidCoords) {
+    ctx.beginPath();
+    ctx.arc(athScreenX, athScreenY, 26, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(220, 38, 38, 0.22)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(athScreenX, athScreenY, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = "#dc2626";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(athScreenX, athScreenY, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#dc2626";
+    ctx.fill();
+    const badgeY = athScreenY > 250 ? athScreenY - 30 : athScreenY + 34;
+    const label = `Atleta (${athX > 0 ? "+" : ""}${athX.toFixed(1)}, ${athY > 0 ? "+" : ""}${athY.toFixed(1)})`;
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(athScreenX - 76, badgeY - 16, 152, 32, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 15px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, athScreenX, badgeY);
+  }
+  ctx.restore();
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 868, 703);
+  const dataUrl = canvas.toDataURL("image/png");
+  return {
+    dataUrl,
+    bytes: dataUrlToUint8Array(dataUrl),
+    width,
+    height
+  };
+}
+export const LEVEL_1_MEASURE_KEYS: (keyof IsakProfile)[] = ["bodyMass", "stature", "triceps", "subscapular", "biceps", "iliacCrest", "supraspinale", "abdominal", "frontThigh", "medialCalf", "armRelaxedGirth", "armFlexedGirth", "waistGirth", "hipGirth", "calfGirth", "humeral", "femoral"];
+export const LEVEL_2_ONLY_KEYS: (keyof IsakProfile)[] = ["sittingHeight", "sittingShoulderHeight", "benchHeight", "legLength", "armSpan", "pectoral", "axillary", "headGirth", "neckGirth", "forearmGirth", "wristGirth", "chestGirth", "thighGlutealGirth", "thighMidGirth", "ankleGirth", "acromialeRadiale", "radialeStylion", "midstylionDactylion", "iliospinaleHeight", "trochantericHeight", "trochTibialeLat", "tibialeLatHeight", "tibMedSphyrionTib", "ilioTibialeMed", "biacromial", "apAbdominal", "biiliocristal", "footLength", "transverseChest", "apChest", "biestyloid", "ankleBreadth", "handBreadth", "bitrochanteric"];
+export function filterProfileByMode(profile: IsakProfile, mode: 'restricted' | 'complete'): IsakProfile {
+  if (mode === "complete") return profile;
+  const filtered: IsakProfile = {
+    ...profile
+  };
+  LEVEL_2_ONLY_KEYS.forEach(key => {
+    (filtered as unknown as Record<string, number>)[key] = 0;
+  });
+  return filtered;
+}
+export function getEffectiveAgeYears(p: IsakProfile): number {
+  if (p.measurementDate && p.birthDate) {
+    const m = new Date(p.measurementDate);
+    const b = new Date(p.birthDate);
+    if (!isNaN(m.getTime()) && !isNaN(b.getTime())) {
+      const diffMs = m.getTime() - b.getTime();
+      if (diffMs >= 0) return Number((diffMs / 31556952e3).toFixed(2));
+    }
+  }
+  return p.age && p.age > 0 ? p.age : 0;
+}
+export function buildCanonicalReportContent(data: ReportPayload) {
+  const {
+    monthlyGroups,
+    selectedFatFormulaId,
+    selectedSport
+  } = data;
+  const profileMode = data.trialProfileMode || "restricted";
+  const isRestricted = profileMode === "restricted";
+  const p = filterProfileByMode(data.isakProfile, profileMode);
+  const hasAnyMeasure = (isRestricted ? LEVEL_1_MEASURE_KEYS : [...LEVEL_1_MEASURE_KEYS, ...LEVEL_2_ONLY_KEYS]).some(key => Number(p[key] || 0) > 0);
+  const ageYears = getEffectiveAgeYears(p);
+  const hasAnyProfileMeta = Boolean(p.athleteName?.trim() || p.evaluatorName?.trim() || p.sport?.trim() || p.measurementDate?.trim() || p.birthDate?.trim() || p.evaluationNumber?.trim() || ageYears > 0);
+  const historyAll = data.historicalRecords || [];
+  const hasHistory = historyAll.length > 0;
+  const hasAnyData = hasAnyProfileMeta || hasAnyMeasure || hasHistory;
+  const effectiveLandmarks = isRestricted ? syncLandmarksFromIsak(p) : data.landmarks;
+  const effectiveDimensions = isRestricted ? computeBodyDimensions(effectiveLandmarks, {
+    torsoDepth: data.dimensions.torsoDepth || 22,
+    headDepth: data.dimensions.headDepth || 20,
+    limbThickness: data.dimensions.limbThickness || 8
+  }) : data.dimensions;
+  const headerSubtitle = hasAnyData ? `Análisis de la Composición Corporal y Proporcionalidad en el Deporte · ${isRestricted ? "Perfil Restringido (Nivel 1)" : "Perfil Completo (Nivel 1 y Nivel 2)"}` : "Análisis de la Composición Corporal y Proporcionalidad en el Deporte.";
+  const todayStr = new Date().toLocaleDateString("es-MX", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+  const athleteNameLabel = p.athleteName?.trim() || "";
+  const sexLabel = hasAnyData ? p.sex === "F" ? "Femenino" : "Masculino" : "";
+  const sexNarrative = p.sex === "F" ? "Mujer" : "Hombre";
+  const ageLabel = p.age > 0 ? `${p.age} años` : ageYears > 0 ? `${Math.floor(ageYears)} años` : "";
+  const massLabel = p.bodyMass > 0 ? `${Number(p.bodyMass)} kg` : "";
+  const statureLabel = p.stature > 0 ? `${Number(p.stature)} cm` : "";
+  const statureMLabel = p.stature > 0 ? `${(p.stature / 100).toFixed(2)} m` : "";
+  const evalDateLabel = p.measurementDate?.trim() || "";
+  const birthDateLabel = p.birthDate?.trim() || "";
+  let autoEvaluationNumber = 1;
+  if (historyAll.length > 0) {
+    const matchIdx = evalDateLabel ? historyAll.findIndex(r => (r.evaluationDate || r.savedAt.slice(0, 10)) === evalDateLabel) : -1;
+    autoEvaluationNumber = matchIdx >= 0 ? matchIdx + 1 : historyAll.length + 1;
+  }
+  const explicitEvalNum = Number(p.evaluationNumber || 0);
+  const evaluationNumberLabel = explicitEvalNum > 0 ? String(explicitEvalNum > autoEvaluationNumber && hasHistory ? explicitEvalNum : explicitEvalNum) : hasHistory ? String(autoEvaluationNumber) : "";
+  const evaluatorNameLabel = p.evaluatorName?.trim() || "";
+  const sportLabel = p.sport?.trim() || "";
+  const hasSilhouette = p.stature > 0;
+  const silhouetteDimensionsRows: string[][] = [];
+  if (hasSilhouette) {
+    silhouetteDimensionsRows.push(["N – M", "Estatura total", `${Number(p.stature)} cm`]);
+    if (!isRestricted) {
+      if (p.biacromial > 0) silhouetteDimensionsRows.push(["A – B", "Ancho de hombros (Biacromial)", `${p.biacromial} cm`]);
+      if (p.sittingHeight > 0) silhouetteDimensionsRows.push(["A – C", "Altura del torso / tronco", `${effectiveDimensions.torsoHeight} cm`]);
+      if (p.biiliocristal > 0) silhouetteDimensionsRows.push(["C – D", "Ancho de cadera (Biiliocristal)", `${p.biiliocristal} cm`]);
+      if (p.acromialeRadiale > 0) silhouetteDimensionsRows.push(["A – E / B – F", "Longitud de brazo (Acromial–Radial)", `${p.acromialeRadiale} cm`]);
+      if (p.radialeStylion > 0) silhouetteDimensionsRows.push(["E – G / F – H", "Longitud de antebrazo (Radial–Estiloidea)", `${p.radialeStylion} cm`]);
+      if (p.trochTibialeLat > 0) silhouetteDimensionsRows.push(["C – I / D – J", "Longitud de muslo (Trocantérea–Tibial)", `${p.trochTibialeLat} cm`]);
+      if (p.tibialeLatHeight > 0) silhouetteDimensionsRows.push(["I – M / J – M", "Longitud de pierna (Tibial–Maleolar)", `${p.tibialeLatHeight} cm`]);
+      if (p.footLength > 0) silhouetteDimensionsRows.push(["M – K / M – L", "Longitud del pie", `${p.footLength} cm`]);
+    }
+  }
+  const hasMonthly = hasAnyMeasure || hasHistory;
+  const historyList = historyAll.slice(-6);
+  const slotProfiles: { dateLabel: string; profile: IsakProfile | null }[] = [];
+  for (let i = 0; i < 6; i++) if (i < historyList.length) slotProfiles.push({
+    dateLabel: historyList[i].evaluationDate || historyList[i].savedAt.slice(0, 10),
+    profile: filterProfileByMode(historyList[i].isakProfile, profileMode)
+  });else if (i === 0 && historyList.length === 0 && hasAnyMeasure) slotProfiles.push({
+    dateLabel: evalDateLabel,
+    profile: p
+  });else slotProfiles.push({
+    dateLabel: "",
+    profile: null
+  });
+  if (historyList.length > 0 && historyList.length < 6 && hasAnyMeasure) {
+    const lastHistDate = historyList[historyList.length - 1].evaluationDate;
+    if (evalDateLabel && evalDateLabel !== lastHistDate) slotProfiles[historyList.length] = {
+      dateLabel: evalDateLabel,
+      profile: p
+    };
+  }
+  const getSlotVal = (slotIdx: number, key: keyof IsakProfile) => {
+    const prof = slotProfiles[slotIdx]?.profile;
+    if (!prof || !key) return "";
+    const v = Number(prof[key] || 0);
+    return v > 0 ? String(v) : "";
+  };
+  const getSum3 = (prof: IsakProfile | null) => {
+    if (!prof) return "";
+    if (!(prof.subscapular > 0 && prof.supraspinale > 0 && prof.abdominal > 0)) return "";
+    const v = Number(((prof.subscapular || 0) + (prof.supraspinale || 0) + (prof.abdominal || 0)).toFixed(1));
+    return v > 0 ? String(v) : "";
+  };
+  const getSum6 = (prof: IsakProfile | null) => {
+    if (!prof) return "";
+    if (!(prof.triceps > 0 && prof.subscapular > 0 && prof.supraspinale > 0 && prof.abdominal > 0 && prof.frontThigh > 0 && prof.medialCalf > 0)) return "";
+    const v = Number(((prof.triceps || 0) + (prof.subscapular || 0) + (prof.supraspinale || 0) + (prof.abdominal || 0) + (prof.frontThigh || 0) + (prof.medialCalf || 0)).toFixed(1));
+    return v > 0 ? String(v) : "";
+  };
+  const getSum8 = (prof: IsakProfile | null) => {
+    if (!prof) return "";
+    if (!(prof.triceps > 0 && prof.subscapular > 0 && prof.biceps > 0 && prof.iliacCrest > 0 && prof.supraspinale > 0 && prof.abdominal > 0 && prof.frontThigh > 0 && prof.medialCalf > 0)) return "";
+    const v = Number(((prof.triceps || 0) + (prof.subscapular || 0) + (prof.biceps || 0) + (prof.iliacCrest || 0) + (prof.supraspinale || 0) + (prof.abdominal || 0) + (prof.frontThigh || 0) + (prof.medialCalf || 0)).toFixed(1));
+    return v > 0 ? String(v) : "";
+  };
+  const monthlyTableRows: { cells: string[]; isGroupHeader?: boolean }[] = [];
+  if (hasMonthly) {
+    monthlyTableRows.push({
+      cells: ["Fecha de evaluación", ...slotProfiles.map(s => s.dateLabel)]
+    });
+    monthlyGroups.forEach(group => {
+      if (group.rows.length === 0) return;
+      monthlyTableRows.push({
+        cells: [group.category.toUpperCase(), "", "", "", "", "", ""],
+        isGroupHeader: true
+      });
+      group.rows.forEach(r => {
+        const labelWithUnit = r.unit && r.unit !== "—" ? `${r.label} (${r.unit})` : r.label;
+        monthlyTableRows.push({
+          cells: [labelWithUnit, ...slotProfiles.map((_, idx) => getSlotVal(idx, r.key))]
+        });
+      });
+    });
+    monthlyTableRows.push({
+      cells: ["SUMATORIAS DE PLIEGUES", "", "", "", "", "", ""],
+      isGroupHeader: true
+    });
+    monthlyTableRows.push({
+      cells: ["Suma 3 pliegues (mm)", ...slotProfiles.map(s => getSum3(s.profile))]
+    }, {
+      cells: ["Suma 6 pliegues ISAK (mm)", ...slotProfiles.map(s => getSum6(s.profile))]
+    }, {
+      cells: ["Suma 8 pliegues ISAK (mm)", ...slotProfiles.map(s => getSum8(s.profile))]
+    });
+  }
+  const hasVpc = !isRestricted && p.stature > 0 && p.bodyMass > 0 && ageYears > 0 && p.sittingHeight > 0;
+  const vpcRows: string[][] = [];
+  if (hasVpc) {
+    const computedVpc = computePhv({
+      sex: p.sex || "M",
+      age: ageYears,
+      stature: p.stature,
+      sittingHeight: p.sittingHeight,
+      legLength: Number(Math.max(0, p.stature - p.sittingHeight).toFixed(1)),
+      bodyMass: p.bodyMass,
+      measurementDate: p.measurementDate,
+      birthDate: p.birthDate
+    });
+    const phvOffsetFormatted = computedVpc.maturityOffset > 0 ? `+${computedVpc.maturityOffset} años (Post-pico)` : computedVpc.maturityOffset === 0 ? "0.0 años (En pico)" : `${computedVpc.maturityOffset} años (Pre-pico)`;
+    vpcRows.push(["Maturity Offset (PHV)", phvOffsetFormatted], ["Edad Estimada al VPC (APHV)", `${computedVpc.predictedPhvAge} años`], ["Talla Sentado / Long. Piernas", `${computedVpc.sittingHeight} cm / ${computedVpc.legLength} cm`], ["Diagnóstico Biológico", computedVpc.statusBadge], ["Interpretación Clínica", computedVpc.statusDescription]);
+  }
+  const safeText = (txt: string) => txt.replace(/Σ\s*/g, "Suma ").replace(/\u2212/g, "-").replace(/≥/g, ">=").replace(/≤/g, "<=");
+  const effectiveSelectedFat = computeFatFormulas(p).find(f => f.id === selectedFatFormulaId);
+  const useCustomFat = selectedFatFormulaId !== "faulkner" && Boolean(effectiveSelectedFat?.isAvailable && effectiveSelectedFat?.applicable);
+  const customFatPercent = useCustomFat ? effectiveSelectedFat?.fatPercent : void 0;
+  const customMethodName = useCustomFat && effectiveSelectedFat ? `${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType})` : void 0;
+  const leeActivated = !isRestricted && Boolean(data.fourComponent.useLeeFormula);
+  const effectiveFourComponent = computeFourComponent(p, customFatPercent, customMethodName, leeActivated, data.fourComponent.leeResult?.ethnicity || "caucasian");
+  const hasFaulknerData = p.bodyMass > 0 && p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.abdominal > 0;
+  const hasFatData = p.bodyMass > 0 && (useCustomFat || hasFaulknerData) && effectiveFourComponent.fatMassKg > 0;
+  const hasBoneData = !isRestricted && p.bodyMass > 0 && p.stature > 0 && p.femoral > 0 && p.biestyloid > 0 && effectiveFourComponent.boneMassKg > 0;
+  const leeAvailable = Boolean(leeActivated && effectiveFourComponent.leeResult?.isAvailable);
+  const hasMuscle4C = leeAvailable || hasFatData && hasBoneData && p.bodyMass > 0;
+  const hasResidual4C = p.bodyMass > 0 && (hasFatData || hasBoneData);
+  let selectedFatLabel = "Faulkner (Suma 4 ISAK)";
+  if (useCustomFat && effectiveSelectedFat) {
+    const densText = effectiveSelectedFat.bodyDensity ? ` · D = ${effectiveSelectedFat.bodyDensity}` : "";
+    selectedFatLabel = safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType}${densText})`);
+  } else if (selectedFatFormulaId && selectedFatFormulaId !== "faulkner" && effectiveSelectedFat) selectedFatLabel = safeText(`${effectiveSelectedFat.name} (respaldo Faulkner Suma 4)`);
+  const ethnicityLabels: Record<string, string> = {
+    caucasian: "Caucásico (0)",
+    african: "Afrodescendiente (+1)",
+    asian: "Asiático (-1.2)"
+  };
+  const muscleMethodLabel = leeAvailable && effectiveFourComponent.leeResult ? `Fórmula de Lee (2000) · Etnia: ${ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity}` : "Sustracción ISAK 4C (100% - Grasa - Ósea - Residual)";
+  const bodyMassVal = Number(p.bodyMass || 0);
+  const ffmKg = Math.max(0, Number((bodyMassVal - (effectiveFourComponent.fatMassKg || 0)).toFixed(2)));
+  const ffmPercent = bodyMassVal > 0 ? Number((ffmKg / bodyMassVal * 100).toFixed(1)) : 0;
+  const comp4CRows: string[][] = [];
+  if (hasFatData) comp4CRows.push(["Masa Grasa", `${effectiveFourComponent.fatMassKg} kg`, `${effectiveFourComponent.fatMassPercent}%`, selectedFatLabel]);
+  if (hasMuscle4C) comp4CRows.push(["Masa Muscular", `${effectiveFourComponent.muscleMassKg} kg`, `${effectiveFourComponent.muscleMassPercent}%`, muscleMethodLabel]);
+  if (hasBoneData) comp4CRows.push(["Masa Ósea", `${effectiveFourComponent.boneMassKg} kg`, `${effectiveFourComponent.boneMassPercent}%`, "Ecuación de Rocha"]);
+  if (hasResidual4C) comp4CRows.push(["Masa Residual", `${effectiveFourComponent.residualMassKg} kg`, `${effectiveFourComponent.residualMassPercent}%`, `Constante de Würch (${p.sex === "F" ? "21%" : "24%"})`]);
+  if (hasFatData) comp4CRows.push(["Masa Libre de Grasa (MLG)", `${ffmKg} kg`, `${ffmPercent}%`, "Masa Corporal - Masa Grasa"]);
+  const leeDetailRows: string[][] = leeAvailable && effectiveFourComponent.leeResult ? [["Estado Lee (2000)", "Activa y calculada"], ["Etnia / Raza aplicada", ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity], ["Perímetros Corregidos (CAG / CTG / CCG)", `Brazo: ${effectiveFourComponent.leeResult.cag} cm · Muslo: ${effectiveFourComponent.leeResult.ctg} cm · Pantorrilla: ${effectiveFourComponent.leeResult.ccg} cm`], ["Masa Muscular Esquelética (MME)", `${effectiveFourComponent.leeResult.muscleMassKg} kg (${effectiveFourComponent.leeResult.muscleMassPercent}% del peso total)`]] : [];
+  const formatZ = (z?: number) => z === void 0 ? "—" : `${z > 0 ? "+" : ""}${z}`;
+  const effectiveFiveComponent = computeFiveComponent(p);
+  const hasComp5C = !isRestricted && p.bodyMass > 0 && p.stature > 0 && Boolean(effectiveFiveComponent.isComplete);
+  const comp5CRows: string[][] = hasComp5C ? [["1. Masa Adiposa", `${effectiveFiveComponent.adiposeMassKg} kg`, `${effectiveFiveComponent.adiposeMassPercent}%`, `${effectiveFiveComponent.rawAdiposeKg} kg`, formatZ(effectiveFiveComponent.zAdipose)], ["2. Masa Muscular", `${effectiveFiveComponent.muscleMassKg} kg`, `${effectiveFiveComponent.muscleMassPercent}%`, `${effectiveFiveComponent.rawMuscleKg} kg`, formatZ(effectiveFiveComponent.zMuscle)], ["3. Masa Ósea Total", `${effectiveFiveComponent.boneMassKg} kg`, `${effectiveFiveComponent.boneMassPercent}%`, `${effectiveFiveComponent.rawBoneKg} kg`, `Cab: ${formatZ(effectiveFiveComponent.zBoneHead)} / Cpo: ${formatZ(effectiveFiveComponent.zBoneBody)}`], ["4. Masa Residual", `${effectiveFiveComponent.residualMassKg} kg`, `${effectiveFiveComponent.residualMassPercent}%`, `${effectiveFiveComponent.rawResidualKg} kg`, formatZ(effectiveFiveComponent.zResidual)], ["5. Masa de la Piel", `${effectiveFiveComponent.skinMassKg} kg`, `${effectiveFiveComponent.skinMassPercent}%`, `${effectiveFiveComponent.rawSkinKg} kg`, "—"]] : [];
+  const imoCeiling = p.sex === "F" ? "4.7" : "5.2";
+  const adjustFactor = effectiveFiveComponent.rawTotalKg > 0 && bodyMassVal > 0 ? (bodyMassVal / effectiveFiveComponent.rawTotalKg).toFixed(4) : "—";
+  const headBoneTxt = effectiveFiveComponent.headBoneMassKg !== void 0 ? `${effectiveFiveComponent.headBoneMassKg} kg` : "—";
+  const bodyBoneTxt = effectiveFiveComponent.bodyBoneMassKg !== void 0 ? `${effectiveFiveComponent.bodyBoneMassKg} kg` : "—";
+  const maxMuscleTxt = effectiveFiveComponent.maxPotentialMuscleKg !== void 0 ? `${effectiveFiveComponent.maxPotentialMuscleKg} kg` : "—";
+  const comp5CIndicatorsRows: string[][] = hasComp5C ? [["Masa Corporal Total Predictiva (M_TOT)", `${effectiveFiveComponent.rawTotalKg} kg`], ["Masa Real (W) / Diferencia (M_TOT - W)", `${massLabel} (${effectiveFiveComponent.differenceKg > 0 ? `+${effectiveFiveComponent.differenceKg}` : effectiveFiveComponent.differenceKg} kg)`], ["Factor de Ajuste Proporcional", adjustFactor], ["Desglose Óseo Ajustado (Cabeza / Cuerpo)", `Cabeza: ${headBoneTxt} · Cuerpo: ${bodyBoneTxt}`], ["Índice Músculo-Óseo (IMO)", `${effectiveFiveComponent.muscleToBoneRatio} kg/kg (Techo ref.: ${imoCeiling} kg/kg · Máx. potencial muscular: ${maxMuscleTxt})`], ["Índice Adiposo / Muscular (IAM)", `${effectiveFiveComponent.adiposeToMuscleRatio}`], ["Área Superficial Corporal (SA)", `${effectiveFiveComponent.bodySurfaceArea} m²`]] : [];
+  const hasComp4C = comp4CRows.length > 0;
+  const proportionalityRows: string[][] = data.proportionalities.filter(item => {
+    if (item.resultValue === "Sin datos") return false;
+    if (isRestricted && item.indexName !== "Clasificación por Estatura") return false;
+    return true;
+  }).map(item => [item.indexName, item.resultValue, item.classification, item.sports.length > 0 ? item.sports.join(", ") : ""]);
+  const hasProportionalities = proportionalityRows.length > 0;
+  const computedSomato = p.bodyMass > 0 && p.stature > 0 && p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.medialCalf > 0 && p.armFlexedGirth > 0 && p.calfGirth > 0 && p.humeral > 0 && p.femoral > 0 ? computeSomatotype(p) : null;
+  const hasSomatotype = Boolean(computedSomato && computedSomato.classification !== "Esperando datos");
+  const somatotypeSummaryRows: string[][] = [];
+  const somatotypeComponentRows: string[][] = [];
+  let athleteDescription = "";
+  const sportComparisonRows: string[][] = [];
+  if (hasSomatotype && computedSomato) {
+    const endoStr = Number(computedSomato.endomorphy || 0).toFixed(1);
+    const mesoStr = Number(computedSomato.mesomorphy || 0).toFixed(1);
+    const ectoStr = Number(computedSomato.ectomorphy || 0).toFixed(1);
+    const coordX = Number(computedSomato.x) > 0 ? `+${Number(computedSomato.x).toFixed(1)}` : Number(computedSomato.x || 0).toFixed(1);
+    const coordY = Number(computedSomato.y) > 0 ? `+${Number(computedSomato.y).toFixed(1)}` : Number(computedSomato.y || 0).toFixed(1);
+    somatotypeSummaryRows.push(["Endomorfia (Adiposidad)", endoStr], ["Mesomorfia (Muscularidad)", mesoStr], ["Ectomorfia (Linealidad)", ectoStr], ["Coordenadas Somatotípicas", `X = ${coordX}  |  Y = ${coordY}`], ["Clasificación Somatotípica", computedSomato.classification]);
+    const tableClass = classifySomatotypeComponents(computedSomato.endomorphy, computedSomato.mesomorphy, computedSomato.ectomorphy);
+    somatotypeComponentRows.push(["Endomorfia", endoStr, `${tableClass.endomorphy.level} (${tableClass.endomorphy.range})`, tableClass.endomorphy.description], ["Mesomorfia", mesoStr, `${tableClass.mesomorphy.level} (${tableClass.mesomorphy.range})`, tableClass.mesomorphy.description], ["Ectomorfia", ectoStr, `${tableClass.ectomorphy.level} (${tableClass.ectomorphy.range})`, tableClass.ectomorphy.description]);
+    const formatClause = (text: string) => {
+      const cleaned = text.trim().replace(/\.$/, "").replace(/\.\s+/g, ", ");
+      return cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+    };
+    athleteDescription = `${sexNarrative}${ageLabel ? ` de ${ageLabel} de edad` : ""} con un peso de ${massLabel} y una estatura de ${statureMLabel}. Presenta ${formatClause(tableClass.endomorphy.description)}, con un ${formatClause(tableClass.mesomorphy.description)} y ${formatClause(tableClass.ectomorphy.description)}.`;
+    const sportX = Number((selectedSport.targetEcto - selectedSport.targetEndo).toFixed(2));
+    const sportY = Number((2 * selectedSport.targetMeso - (selectedSport.targetEndo + selectedSport.targetEcto)).toFixed(2));
+    const sdd = Math.sqrt(Math.pow((computedSomato.x || 0) - sportX, 2) + Math.pow((computedSomato.y || 0) - sportY, 2)).toFixed(2);
+    const sportNameClean = selectedSport.name.replace(/\s*\([MF]\)$/i, "").trim();
+    sportComparisonRows.push(["Deporte Objetivo", `${sportNameClean}${selectedSport.sex ? ` (${selectedSport.sex === "F" ? "Femenino" : "Masculino"})` : ""}`], ["Somatotipo Objetivo (Endo - Meso - Ecto)", `${selectedSport.targetEndo.toFixed(1)} - ${selectedSport.targetMeso.toFixed(1)} - ${selectedSport.targetEcto.toFixed(1)}`], ["Distancia de Dispersión Somatotípica (SDD)", `d = ${sdd}`], ["Rango Referencia % Grasa / IMO", `${selectedSport.targetFatMin}% – ${selectedSport.targetFatMax}%  |  IMO: ${selectedSport.targetImoMin} – ${selectedSport.targetImoMax}`]);
+  }
+  return {
+    hasAnyData,
+    isRestricted,
+    headerSubtitle,
+    effectiveProfile: p,
+    effectiveLandmarks,
+    effectiveDimensions,
+    effectiveSomatotype: computedSomato,
+    hasSilhouette,
+    hasMonthly,
+    hasVpc,
+    hasComp4C,
+    hasComp5C,
+    hasProportionalities,
+    hasSomatotype,
+    todayStr,
+    athleteNameLabel,
+    sexLabel,
+    ageLabel,
+    massLabel,
+    statureLabel,
+    statureMLabel,
+    evalDateLabel,
+    birthDateLabel,
+    evaluationNumberLabel,
+    evaluatorNameLabel,
+    sportLabel,
+    silhouetteDimensionsRows,
+    monthlyTableRows,
+    vpcRows,
+    comp4CRows,
+    leeDetailRows,
+    comp5CRows,
+    comp5CIndicatorsRows,
+    proportionalityRows,
+    somatotypeSummaryRows,
+    somatotypeComponentRows,
+    athleteDescription,
+    sportComparisonRows
+  };
+}
+/**
+* EXPORTAR REPORTE COMPLETO EN PDF (.pdf)
+*/
+export async function exportAnthropometryPdf(data: ReportPayload): Promise<void> {
+  const content = buildCanonicalReportContent(data);
+  const silhouetteImg = content.hasSilhouette ? renderSilhouetteToPng(content.effectiveLandmarks, content.effectiveDimensions, content.effectiveProfile) : null;
+  const somatoImg = content.hasSomatotype && content.effectiveSomatotype ? renderSomatochartToPng(content.effectiveSomatotype, data.selectedSport) : null;
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4"
+  });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 15;
+  const contentWidth = pageWidth - 30;
+  const getFinalY = (): number => (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? margin;
+  const ensureSpace = (neededMm: number, currentY: number) => {
+    if (currentY + neededMm > pageHeight - margin - 8) {
+      doc.addPage();
+      return margin;
+    }
+    return currentY;
+  };
+  const drawSectionBanner = (title: string, y: number) => {
+    const startY = ensureSpace(32, y);
+    doc.setFillColor(15, 118, 110);
+    doc.roundedRect(margin, startY, contentWidth, 7.5, 1.2, 1.2, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(255, 255, 255);
+    doc.text(title, 18, startY + 5.1);
+    return startY + 9.5;
+  };
+  doc.setFillColor(15, 23, 42);
+  doc.roundedRect(margin, margin, contentWidth, 16, 1.5, 1.5, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(255, 255, 255);
+  doc.text("REPORTE DE EVALUACIÓN ANTROPOMÉTRICA", 19, 22);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(255, 255, 255);
+  doc.text(content.headerSubtitle, 19, 27.5);
+  let y = 34;
+  autoTable(doc, {
+    startY: y,
+    margin: {
+      left: margin,
+      right: margin
+    },
+    tableWidth: contentWidth,
+    theme: "grid",
+    styles: {
+      fontSize: 8.5,
+      cellPadding: 2.1,
+      textColor: [15, 23, 42],
+      lineColor: [203, 213, 225],
+      lineWidth: .2,
+      overflow: "linebreak"
+    },
+    headStyles: {
+      fillColor: [241, 245, 249],
+      textColor: [15, 23, 42],
+      fontStyle: "bold",
+      halign: "center"
+    },
+    head: [[{
+      content: "Datos del Evaluado",
+      colSpan: 4,
+      styles: {
+        halign: "center",
+        fontStyle: "bold"
+      }
+    }]],
+    body: [["Nombre del Paciente/Atleta:", content.athleteNameLabel, "Sexo:", content.sexLabel], ["Edad:", content.ageLabel, "Masa Corporal:", content.massLabel], ["Fecha de Medición:", content.evalDateLabel, "Estatura:", content.statureLabel], ["Fecha de Nacimiento:", content.birthDateLabel, "Numero de la Evaluación:", content.evaluationNumberLabel], ["Nombre del Evaluador:", content.evaluatorNameLabel, "Deporte:", content.sportLabel]],
+    columnStyles: {
+      0: {
+        fontStyle: "bold",
+        fillColor: [248, 250, 252],
+        cellWidth: 42
+      },
+      1: {
+        cellWidth: 48
+      },
+      2: {
+        fontStyle: "bold",
+        fillColor: [248, 250, 252],
+        cellWidth: 42
+      },
+      3: {
+        cellWidth: 48
+      }
+    }
+  });
+  y = getFinalY() + 6;
+  if (content.hasSilhouette && silhouetteImg) {
+    y = drawSectionBanner("1. SILUETA ANTROPOMÉTRICA 2D: MEDIDAS, PUNTOS Y NOMBRES", y);
+    y = ensureSpace(110, y);
+    const silTableW = 104;
+    const silTableMargin = margin + (contentWidth - silTableW) / 2;
+    autoTable(doc, {
+      startY: y,
+      margin: {
+        left: silTableMargin,
+        right: silTableMargin
+      },
+      tableWidth: silTableW,
+      theme: "grid",
+      styles: {
+        fontSize: 7.6,
+        cellPadding: 1.85,
+        textColor: [15, 23, 42],
+        lineColor: [203, 213, 225],
+        lineWidth: .2,
+        overflow: "linebreak"
+      },
+      headStyles: {
+        fillColor: [3, 105, 161],
+        textColor: [255, 255, 255],
+        fontStyle: "bold"
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      },
+      head: [["Puntos", "Nombre de la Medida", "Medida"]],
+      body: content.silhouetteDimensionsRows,
+      columnStyles: {
+        0: {
+          fontStyle: "bold",
+          cellWidth: 23,
+          halign: "center"
+        },
+        1: {
+          cellWidth: 61
+        },
+        2: {
+          halign: "right",
+          cellWidth: 20,
+          fontStyle: "bold"
+        }
+      }
+    });
+    y = getFinalY() + 3.5;
+    const maxSilH = Math.max(85, pageHeight - margin - 10 - y);
+    const silAspect = silhouetteImg.height / silhouetteImg.width;
+    const silW = Math.min(94, maxSilH / silAspect);
+    const silH = silW * silAspect;
+    doc.addImage(silhouetteImg.dataUrl, "PNG", margin + (contentWidth - silW) / 2, y, silW, silH);
+    y = y + silH + 5;
+  }
+  if (content.hasMonthly && content.monthlyTableRows.length > 0) {
+    if (content.hasSilhouette) {
+      doc.addPage();
+      y = margin;
+    } else y = ensureSpace(45, y);
+    y = drawSectionBanner("2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS", y);
+    autoTable(doc, {
+      startY: y,
+      margin: {
+        left: margin,
+        right: margin
+      },
+      tableWidth: contentWidth,
+      theme: "grid",
+      styles: {
+        fontSize: 7.4,
+        cellPadding: 1.7,
+        textColor: [15, 23, 42],
+        lineColor: [203, 213, 225],
+        lineWidth: .2,
+        valign: "middle",
+        overflow: "linebreak"
+      },
+      headStyles: {
+        fillColor: [15, 118, 110],
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+        halign: "center"
+      },
+      head: [["Medida Antropométrica", "Mes 1", "Mes 2", "Mes 3", "Mes 4", "Mes 5", "Mes 6"]],
+      body: content.monthlyTableRows.map(r => r.isGroupHeader ? [{
+        content: r.cells[0],
+        colSpan: 7,
+        styles: {
+          fillColor: [226, 232, 240],
+          textColor: [15, 23, 42],
+          fontStyle: "bold",
+          halign: "left"
+        }
+      }] : r.cells),
+      columnStyles: {
+        0: {
+          cellWidth: 66,
+          fontStyle: "bold"
+        },
+        1: {
+          cellWidth: 19,
+          halign: "center"
+        },
+        2: {
+          cellWidth: 19,
+          halign: "center"
+        },
+        3: {
+          cellWidth: 19,
+          halign: "center"
+        },
+        4: {
+          cellWidth: 19,
+          halign: "center"
+        },
+        5: {
+          cellWidth: 19,
+          halign: "center"
+        },
+        6: {
+          cellWidth: 19,
+          halign: "center"
+        }
+      }
+    });
+    y = getFinalY() + 7;
+  }
+  if (content.hasVpc && content.vpcRows.length > 0) {
+    y = drawSectionBanner("3. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)", y);
+    autoTable(doc, {
+      startY: y,
+      margin: {
+        left: margin,
+        right: margin
+      },
+      tableWidth: contentWidth,
+      theme: "grid",
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 2.3,
+        textColor: [15, 23, 42],
+        lineColor: [203, 213, 225],
+        lineWidth: .2,
+        overflow: "linebreak"
+      },
+      headStyles: {
+        fillColor: [3, 105, 161],
+        textColor: [255, 255, 255],
+        fontStyle: "bold"
+      },
+      head: [["Indicador VPC", "Resultado"]],
+      body: content.vpcRows,
+      columnStyles: {
+        0: {
+          cellWidth: 55,
+          fontStyle: "bold",
+          fillColor: [248, 250, 252]
+        },
+        1: {
+          cellWidth: 125
+        }
+      }
+    });
+    y = getFinalY() + 7;
+  }
+  if (content.hasComp4C || content.hasComp5C) {
+    y = drawSectionBanner(content.hasComp5C ? "4. COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "4. COMPOSICIÓN CORPORAL (4 COMPONENTES ISAK)", y);
+    if (content.hasComp4C) {
+      autoTable(doc, {
+        startY: y,
+        margin: {
+          left: margin,
+          right: margin
+        },
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          fontSize: 7.8,
+          cellPadding: 2.1,
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: .2,
+          overflow: "linebreak",
+          valign: "middle"
+        },
+        headStyles: {
+          fillColor: [3, 105, 161],
+          textColor: [255, 255, 255],
+          fontStyle: "bold"
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252]
+        },
+        head: [["Modelo 4 Componentes (ISAK)", "Masa (kg)", "% Corporal", "Fórmula / Método Aplicado"]],
+        body: content.comp4CRows,
+        columnStyles: {
+          0: {
+            fontStyle: "bold",
+            cellWidth: 44
+          },
+          1: {
+            halign: "right",
+            cellWidth: 23
+          },
+          2: {
+            halign: "right",
+            cellWidth: 23
+          },
+          3: {
+            cellWidth: 90
+          }
+        }
+      });
+      y = getFinalY() + 4;
+    }
+    if (content.leeDetailRows.length > 0) {
+      autoTable(doc, {
+        startY: y,
+        margin: {
+          left: margin,
+          right: margin
+        },
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          fontSize: 7.8,
+          cellPadding: 1.9,
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: .2,
+          overflow: "linebreak",
+          valign: "middle"
+        },
+        headStyles: {
+          fillColor: [2, 132, 199],
+          textColor: [255, 255, 255],
+          fontStyle: "bold"
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252]
+        },
+        head: [["Detalle Fórmula de Lee (2000) Activada", "Resultado"]],
+        body: content.leeDetailRows,
+        columnStyles: {
+          0: {
+            fontStyle: "bold",
+            cellWidth: 66
+          },
+          1: {
+            cellWidth: 114
+          }
+        }
+      });
+      y = getFinalY() + 4.5;
+    }
+    if (content.hasComp5C) {
+      autoTable(doc, {
+        startY: y,
+        margin: {
+          left: margin,
+          right: margin
+        },
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          fontSize: 8,
+          cellPadding: 2.1,
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: .2,
+          overflow: "linebreak",
+          valign: "middle"
+        },
+        headStyles: {
+          fillColor: [15, 118, 110],
+          textColor: [255, 255, 255],
+          fontStyle: "bold"
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252]
+        },
+        head: [["Modelo 5 Componentes (Kerr / Phantom)", "Masa (kg)", "%", "Crudo (kg)", "Score Z"]],
+        body: content.comp5CRows,
+        columnStyles: {
+          0: {
+            fontStyle: "bold",
+            cellWidth: 52
+          },
+          1: {
+            halign: "right",
+            cellWidth: 28
+          },
+          2: {
+            halign: "right",
+            cellWidth: 22
+          },
+          3: {
+            halign: "right",
+            cellWidth: 28
+          },
+          4: {
+            halign: "center",
+            cellWidth: 50
+          }
+        }
+      });
+      y = getFinalY() + 3.5;
+      autoTable(doc, {
+        startY: y,
+        margin: {
+          left: margin,
+          right: margin
+        },
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          fontSize: 8,
+          cellPadding: 2,
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: .2,
+          overflow: "linebreak",
+          valign: "middle"
+        },
+        headStyles: {
+          fillColor: [3, 105, 161],
+          textColor: [255, 255, 255],
+          fontStyle: "bold"
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252]
+        },
+        head: [["Resultados Complementarios 5C e IMO", "Resultado"]],
+        body: content.comp5CIndicatorsRows,
+        columnStyles: {
+          0: {
+            fontStyle: "bold",
+            cellWidth: 72
+          },
+          1: {
+            cellWidth: 108
+          }
+        }
+      });
+      y = getFinalY() + 7;
+    } else y += 3;
+  }
+  if (content.hasProportionalities && content.proportionalityRows.length > 0) {
+    y = drawSectionBanner("5. PROPORCIONALIDADES (RESULTADOS Y DEPORTES RECOMENDADOS)", y);
+    autoTable(doc, {
+      startY: y,
+      margin: {
+        left: margin,
+        right: margin
+      },
+      tableWidth: contentWidth,
+      theme: "grid",
+      styles: {
+        fontSize: 7.8,
+        cellPadding: 2.1,
+        textColor: [15, 23, 42],
+        lineColor: [203, 213, 225],
+        lineWidth: .2,
+        valign: "top",
+        overflow: "linebreak"
+      },
+      headStyles: {
+        fillColor: [15, 118, 110],
+        textColor: [255, 255, 255],
+        fontStyle: "bold"
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      },
+      head: [["Índice / Medida", "Resultado", "Clasificación", "Deportes Recomendados"]],
+      body: content.proportionalityRows,
+      columnStyles: {
+        0: {
+          fontStyle: "bold",
+          cellWidth: 40
+        },
+        1: {
+          halign: "center",
+          cellWidth: 22,
+          fontStyle: "bold"
+        },
+        2: {
+          cellWidth: 34
+        },
+        3: {
+          cellWidth: 84
+        }
+      }
+    });
+    y = getFinalY() + 6;
+  }
+  if (content.hasSomatotype && somatoImg) {
+    y = ensureSpace(58, y);
+    y = drawSectionBanner("6. SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA 2D", y);
+    autoTable(doc, {
+      startY: y,
+      margin: {
+        left: margin,
+        right: margin
+      },
+      tableWidth: contentWidth,
+      theme: "grid",
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 2.2,
+        textColor: [15, 23, 42],
+        lineColor: [203, 213, 225],
+        lineWidth: .2,
+        overflow: "linebreak"
+      },
+      headStyles: {
+        fillColor: [3, 105, 161],
+        textColor: [255, 255, 255],
+        fontStyle: "bold"
+      },
+      head: [["Parámetro Somatotípico", "Valor"]],
+      body: content.somatotypeSummaryRows,
+      columnStyles: {
+        0: {
+          fontStyle: "bold",
+          fillColor: [248, 250, 252],
+          cellWidth: 65
+        },
+        1: {
+          fontStyle: "bold",
+          cellWidth: 115
+        }
+      }
+    });
+    y = getFinalY() + 4;
+    if (content.somatotypeComponentRows.length > 0) {
+      autoTable(doc, {
+        startY: y,
+        margin: {
+          left: margin,
+          right: margin
+        },
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          fontSize: 8,
+          cellPadding: 2,
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: .2,
+          overflow: "linebreak"
+        },
+        headStyles: {
+          fillColor: [15, 118, 110],
+          textColor: [255, 255, 255],
+          fontStyle: "bold"
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252]
+        },
+        head: [["Componente", "Valor", "Escala (Tabla)", "Descripción"]],
+        body: content.somatotypeComponentRows,
+        columnStyles: {
+          0: {
+            fontStyle: "bold",
+            cellWidth: 28
+          },
+          1: {
+            halign: "center",
+            cellWidth: 16,
+            fontStyle: "bold"
+          },
+          2: {
+            cellWidth: 36
+          },
+          3: {
+            cellWidth: 100
+          }
+        }
+      });
+      y = getFinalY() + 4;
+    }
+    y = ensureSpace(22, y);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(203, 213, 225);
+    const descLines = doc.splitTextToSize(content.athleteDescription, contentWidth - 8);
+    const descBoxH = Math.max(14, descLines.length * 4.5 + 8);
+    doc.roundedRect(margin, y, contentWidth, descBoxH, 1.2, 1.2, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Descripción del individuo/atleta:", 19, y + 5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.2);
+    doc.setTextColor(51, 65, 85);
+    doc.text(descLines, 19, y + 9.8);
+    y += descBoxH + 4;
+    autoTable(doc, {
+      startY: y,
+      margin: {
+        left: margin,
+        right: margin
+      },
+      tableWidth: contentWidth,
+      theme: "grid",
+      styles: {
+        fontSize: 8.2,
+        cellPadding: 2.1,
+        textColor: [15, 23, 42],
+        lineColor: [203, 213, 225],
+        lineWidth: .2,
+        overflow: "linebreak"
+      },
+      headStyles: {
+        fillColor: [3, 105, 161],
+        textColor: [255, 255, 255],
+        fontStyle: "bold"
+      },
+      head: [["Comparativa con Deporte Objetivo", "Referencia"]],
+      body: content.sportComparisonRows,
+      columnStyles: {
+        0: {
+          fontStyle: "bold",
+          fillColor: [248, 250, 252],
+          cellWidth: 72
+        },
+        1: {
+          cellWidth: 108
+        }
+      }
+    });
+    y = getFinalY() + 4;
+    const somatoAspect = somatoImg.height / somatoImg.width;
+    let somatoW = 122;
+    let somatoH = somatoW * somatoAspect;
+    const remainingForChart = pageHeight - margin - 10 - y;
+    if (remainingForChart >= 78 && somatoH > remainingForChart) {
+      somatoH = remainingForChart;
+      somatoW = somatoH / somatoAspect;
+    } else if (remainingForChart < 78) y = ensureSpace(somatoH + 4, y);
+    doc.addImage(somatoImg.dataUrl, "PNG", margin + (contentWidth - somatoW) / 2, y, somatoW, somatoH);
+  }
+  const totalPages = doc.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Evaluación Antropométrica · Página ${i} de ${totalPages}`, pageWidth / 2, pageHeight - 6, {
+      align: "center"
+    });
+  }
+  const safeUserSlug = (content.effectiveProfile.athleteName || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_\-\s]/g, "").trim().replace(/\s+/g, "_");
+  const statureSuffix = content.effectiveProfile.stature > 0 ? `_${content.effectiveProfile.stature}cm` : "";
+  const pdfFilename = safeUserSlug ? `reporte_isak_${safeUserSlug}${statureSuffix}.pdf` : `reporte_antropometrico_isak${statureSuffix}.pdf`;
+  await saveOrShareBlob(doc.output("blob"), pdfFilename);
+}
+/**
+* EXPORTAR REPORTE COMPLETO EN WORD (.docx) CON EL MISMO FORMATO QUE EL PDF
+*/
+export async function exportAnthropometryDocx(data: ReportPayload): Promise<void> {
+  const content = buildCanonicalReportContent(data);
+  const silhouetteImg = content.hasSilhouette ? renderSilhouetteToPng(content.effectiveLandmarks, content.effectiveDimensions, content.effectiveProfile) : null;
+  const somatoImg = content.hasSomatotype && content.effectiveSomatotype ? renderSomatochartToPng(content.effectiveSomatotype, data.selectedSport) : null;
+  const borderSpec = {
+    style: BorderStyle.SINGLE,
+    size: 4,
+    color: "CBD5E1"
+  };
+  const tableBorders = {
+    top: borderSpec,
+    bottom: borderSpec,
+    left: borderSpec,
+    right: borderSpec,
+    insideHorizontal: borderSpec,
+    insideVertical: borderSpec
+  };
+  const PAGE_CONTENT_DXA = 10206;
+  const pctToDxa = (pcts: number[], totalDxa: number): number[] => {
+    const raw = pcts.map(p => Math.floor(p / 100 * totalDxa));
+    const sum = raw.reduce((a, b) => a + b, 0);
+    if (raw.length > 0) raw[raw.length - 1] += totalDxa - sum;
+    return raw;
+  };
+  const makeSectionHeader = (title: string) => new Table({
+    width: {
+      size: PAGE_CONTENT_DXA,
+      type: WidthType.DXA
+    },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [PAGE_CONTENT_DXA],
+    borders: {
+      top: {
+        style: BorderStyle.NONE,
+        size: 0,
+        color: "FFFFFF"
+      },
+      bottom: {
+        style: BorderStyle.NONE,
+        size: 0,
+        color: "FFFFFF"
+      },
+      left: {
+        style: BorderStyle.NONE,
+        size: 0,
+        color: "FFFFFF"
+      },
+      right: {
+        style: BorderStyle.NONE,
+        size: 0,
+        color: "FFFFFF"
+      }
+    },
+    rows: [new TableRow({
+      cantSplit: true,
+      children: [new TableCell({
+        width: {
+          size: PAGE_CONTENT_DXA,
+          type: WidthType.DXA
+        },
+        shading: {
+          type: ShadingType.CLEAR,
+          fill: "0F766E"
+        },
+        margins: {
+          top: 80,
+          bottom: 80,
+          left: 140,
+          right: 140
+        },
+        children: [new Paragraph({
+          keepNext: true,
+          spacing: {
+            before: 0,
+            after: 0
+          },
+          children: [new TextRun({
+            text: title,
+            bold: true,
+            color: "FFFFFF",
+            size: 20,
+            font: "Calibri"
+          })]
+        })]
+      })]
+    })]
+  });
+  interface DocxCellOpts {
+    colSpan?: number;
+    widthDxa?: number;
+    fill?: string;
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    bold?: boolean;
+    color?: string;
+    size?: number;
+  }
+  const makeCell = (text: string, opts?: DocxCellOpts) => new TableCell({
+    columnSpan: opts?.colSpan,
+    width: opts?.widthDxa ? {
+      size: opts.widthDxa,
+      type: WidthType.DXA
+    } : void 0,
+    shading: opts?.fill ? {
+      type: ShadingType.CLEAR,
+      fill: opts.fill
+    } : void 0,
+    margins: {
+      top: 44,
+      bottom: 44,
+      left: 90,
+      right: 90
+    },
+    children: [new Paragraph({
+      alignment: opts?.align ?? AlignmentType.LEFT,
+      spacing: {
+        before: 0,
+        after: 0
+      },
+      children: [new TextRun({
+        text,
+        bold: opts?.bold ?? false,
+        color: opts?.color ?? "0F172A",
+        size: opts?.size ?? 17,
+        font: "Calibri"
+      })]
+    })]
+  });
+  interface DocxTableOpts {
+    headFill?: string;
+    fontSize?: number;
+    totalWidthDxa?: number;
+    colWidthsPct?: number[];
+    tableAlign?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    colAligns?: ((typeof AlignmentType)[keyof typeof AlignmentType])[];
+    firstColBold?: boolean;
+    zebra?: boolean;
+  }
+  const buildStyledTable = (headers: string[], rows: string[][], opts?: DocxTableOpts) => {
+    const headFill = opts?.headFill ?? "0F766E";
+    const fontSize = opts?.fontSize ?? 16;
+    const totalDxa = opts?.totalWidthDxa ?? PAGE_CONTENT_DXA;
+    const defaultPcts = headers.map(() => 100 / headers.length);
+    const colDxa = pctToDxa(opts?.colWidthsPct ?? defaultPcts, totalDxa);
+    return new Table({
+      width: {
+        size: totalDxa,
+        type: WidthType.DXA
+      },
+      layout: TableLayoutType.FIXED,
+      alignment: opts?.tableAlign,
+      columnWidths: colDxa,
+      borders: tableBorders,
+      rows: [new TableRow({
+        tableHeader: true,
+        cantSplit: true,
+        children: headers.map((h, idx) => makeCell(h, {
+          bold: true,
+          fill: headFill,
+          color: "FFFFFF",
+          size: fontSize,
+          align: opts?.colAligns?.[idx] ?? AlignmentType.LEFT,
+          widthDxa: colDxa[idx]
+        }))
+      }), ...rows.map((row, rIdx) => new TableRow({
+        cantSplit: true,
+        children: row.map((cellText, cIdx) => makeCell(cellText, {
+          bold: opts?.firstColBold && cIdx === 0,
+          fill: opts?.zebra && rIdx % 2 === 1 ? "F8FAFC" : void 0,
+          size: fontSize,
+          align: opts?.colAligns?.[cIdx] ?? AlignmentType.LEFT,
+          widthDxa: colDxa[cIdx]
+        }))
+      }))]
+    });
+  };
+  const spacer = (twips = 80, keepWithNext = false) => new Paragraph({
+    keepNext: keepWithNext,
+    spacing: {
+      before: twips,
+      after: 0,
+      line: 20,
+      lineRule: LineRuleType.EXACT
+    },
+    children: [new TextRun({
+      text: "",
+      size: 2
+    })]
+  });
+  const mainTitleBanner = new Table({
+    width: {
+      size: PAGE_CONTENT_DXA,
+      type: WidthType.DXA
+    },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [PAGE_CONTENT_DXA],
+    borders: {
+      top: {
+        style: BorderStyle.NONE,
+        size: 0,
+        color: "FFFFFF"
+      },
+      bottom: {
+        style: BorderStyle.NONE,
+        size: 0,
+        color: "FFFFFF"
+      },
+      left: {
+        style: BorderStyle.NONE,
+        size: 0,
+        color: "FFFFFF"
+      },
+      right: {
+        style: BorderStyle.NONE,
+        size: 0,
+        color: "FFFFFF"
+      }
+    },
+    rows: [new TableRow({
+      children: [new TableCell({
+        width: {
+          size: PAGE_CONTENT_DXA,
+          type: WidthType.DXA
+        },
+        shading: {
+          type: ShadingType.CLEAR,
+          fill: "0F172A"
+        },
+        margins: {
+          top: 140,
+          bottom: 140,
+          left: 160,
+          right: 160
+        },
+        children: [new Paragraph({
+          children: [new TextRun({
+            text: "REPORTE DE EVALUACIÓN ANTROPOMÉTRICA",
+            bold: true,
+            color: "FFFFFF",
+            size: 26,
+            font: "Calibri"
+          })]
+        }), new Paragraph({
+          spacing: {
+            before: 40
+          },
+          children: [new TextRun({
+            text: content.headerSubtitle,
+            color: "FFFFFF",
+            size: 19,
+            font: "Calibri"
+          })]
+        })]
+      })]
+    })]
+  });
+  const infoColDxa = pctToDxa([23, 27, 23, 27], PAGE_CONTENT_DXA);
+  const athleteInfoTable = new Table({
+    width: {
+      size: PAGE_CONTENT_DXA,
+      type: WidthType.DXA
+    },
+    layout: TableLayoutType.FIXED,
+    columnWidths: infoColDxa,
+    borders: tableBorders,
+    rows: [new TableRow({
+      tableHeader: true,
+      cantSplit: true,
+      children: [makeCell("Datos del Evaluado", {
+        bold: true,
+        fill: "F1F5F9",
+        color: "0F172A",
+        align: AlignmentType.CENTER,
+        colSpan: 4,
+        widthDxa: PAGE_CONTENT_DXA,
+        size: 17
+      })]
+    }), new TableRow({
+      cantSplit: true,
+      children: [makeCell("Nombre del Paciente/Atleta:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[0],
+        size: 17
+      }), makeCell(content.athleteNameLabel, {
+        widthDxa: infoColDxa[1],
+        size: 17
+      }), makeCell("Sexo:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[2],
+        size: 17
+      }), makeCell(content.sexLabel, {
+        widthDxa: infoColDxa[3],
+        size: 17
+      })]
+    }), new TableRow({
+      cantSplit: true,
+      children: [makeCell("Edad:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[0],
+        size: 17
+      }), makeCell(content.ageLabel, {
+        widthDxa: infoColDxa[1],
+        size: 17
+      }), makeCell("Masa Corporal:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[2],
+        size: 17
+      }), makeCell(content.massLabel, {
+        widthDxa: infoColDxa[3],
+        size: 17
+      })]
+    }), new TableRow({
+      cantSplit: true,
+      children: [makeCell("Fecha de Medición:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[0],
+        size: 17
+      }), makeCell(content.evalDateLabel, {
+        widthDxa: infoColDxa[1],
+        size: 17
+      }), makeCell("Estatura:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[2],
+        size: 17
+      }), makeCell(content.statureLabel, {
+        widthDxa: infoColDxa[3],
+        size: 17
+      })]
+    }), new TableRow({
+      cantSplit: true,
+      children: [makeCell("Fecha de Nacimiento:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[0],
+        size: 17
+      }), makeCell(content.birthDateLabel, {
+        widthDxa: infoColDxa[1],
+        size: 17
+      }), makeCell("Numero de la Evaluación:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[2],
+        size: 17
+      }), makeCell(content.evaluationNumberLabel, {
+        widthDxa: infoColDxa[3],
+        size: 17
+      })]
+    }), new TableRow({
+      cantSplit: true,
+      children: [makeCell("Nombre del Evaluador:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[0],
+        size: 17
+      }), makeCell(content.evaluatorNameLabel, {
+        widthDxa: infoColDxa[1],
+        size: 17
+      }), makeCell("Deporte:", {
+        bold: true,
+        fill: "F8FAFC",
+        widthDxa: infoColDxa[2],
+        size: 17
+      }), makeCell(content.sportLabel, {
+        widthDxa: infoColDxa[3],
+        size: 17
+      })]
+    })]
+  });
+  const silTableWidthDxa = Math.round(PAGE_CONTENT_DXA * .58);
+  const silDocW = 310;
+  const silDocH = silhouetteImg ? Math.round(silhouetteImg.height / silhouetteImg.width * silDocW) : 0;
+  const dimensionsSubTable = content.hasSilhouette ? buildStyledTable(["Puntos", "Nombre de la Medida", "Medida"], content.silhouetteDimensionsRows, {
+    headFill: "0369A1",
+    colWidthsPct: [22, 58, 20],
+    colAligns: [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.RIGHT],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 15,
+    totalWidthDxa: silTableWidthDxa,
+    tableAlign: AlignmentType.CENTER
+  }) : null;
+  const monthlyColDxa = pctToDxa([37, 10.5, 10.5, 10.5, 10.5, 10.5, 10.5], PAGE_CONTENT_DXA);
+  const monthlyTable = content.hasMonthly ? new Table({
+    width: {
+      size: PAGE_CONTENT_DXA,
+      type: WidthType.DXA
+    },
+    layout: TableLayoutType.FIXED,
+    columnWidths: monthlyColDxa,
+    borders: tableBorders,
+    rows: [new TableRow({
+      tableHeader: true,
+      cantSplit: true,
+      children: [makeCell("Medida Antropométrica", {
+        bold: true,
+        fill: "0F766E",
+        color: "FFFFFF",
+        widthDxa: monthlyColDxa[0],
+        size: 15
+      }), makeCell("Mes 1", {
+        bold: true,
+        fill: "0F766E",
+        color: "FFFFFF",
+        align: AlignmentType.CENTER,
+        widthDxa: monthlyColDxa[1],
+        size: 15
+      }), makeCell("Mes 2", {
+        bold: true,
+        fill: "0F766E",
+        color: "FFFFFF",
+        align: AlignmentType.CENTER,
+        widthDxa: monthlyColDxa[2],
+        size: 15
+      }), makeCell("Mes 3", {
+        bold: true,
+        fill: "0F766E",
+        color: "FFFFFF",
+        align: AlignmentType.CENTER,
+        widthDxa: monthlyColDxa[3],
+        size: 15
+      }), makeCell("Mes 4", {
+        bold: true,
+        fill: "0F766E",
+        color: "FFFFFF",
+        align: AlignmentType.CENTER,
+        widthDxa: monthlyColDxa[4],
+        size: 15
+      }), makeCell("Mes 5", {
+        bold: true,
+        fill: "0F766E",
+        color: "FFFFFF",
+        align: AlignmentType.CENTER,
+        widthDxa: monthlyColDxa[5],
+        size: 15
+      }), makeCell("Mes 6", {
+        bold: true,
+        fill: "0F766E",
+        color: "FFFFFF",
+        align: AlignmentType.CENTER,
+        widthDxa: monthlyColDxa[6],
+        size: 15
+      })]
+    }), ...content.monthlyTableRows.map(row => row.isGroupHeader ? new TableRow({
+      cantSplit: true,
+      children: [makeCell(row.cells[0], {
+        bold: true,
+        fill: "E2E8F0",
+        color: "0F172A",
+        colSpan: 7,
+        widthDxa: PAGE_CONTENT_DXA,
+        size: 15
+      })]
+    }) : new TableRow({
+      cantSplit: true,
+      children: row.cells.map((cellText, idx) => makeCell(cellText, {
+        bold: idx === 0,
+        align: idx === 0 ? AlignmentType.LEFT : AlignmentType.CENTER,
+        widthDxa: monthlyColDxa[idx],
+        size: 15
+      }))
+    }))]
+  }) : null;
+  const vpcTable = content.hasVpc ? buildStyledTable(["Indicador VPC", "Resultado"], content.vpcRows, {
+    headFill: "0369A1",
+    colWidthsPct: [31, 69],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 17
+  }) : null;
+  const comp4CTable = content.hasComp4C ? buildStyledTable(["Modelo 4 Componentes (ISAK)", "Masa (kg)", "% Corporal", "Fórmula / Método Aplicado"], content.comp4CRows, {
+    headFill: "0369A1",
+    colWidthsPct: [24.5, 12.8, 12.8, 49.9],
+    colAligns: [AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.LEFT],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 15.5
+  }) : null;
+  const leeDetailTable = content.leeDetailRows.length > 0 ? buildStyledTable(["Detalle Fórmula de Lee (2000) Activada", "Resultado"], content.leeDetailRows, {
+    headFill: "0284C7",
+    colWidthsPct: [37, 63],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 15
+  }) : null;
+  const comp5CTable = content.hasComp5C ? buildStyledTable(["Modelo 5 Componentes (Kerr / Phantom)", "Masa (kg)", "%", "Crudo (kg)", "Score Z"], content.comp5CRows, {
+    headFill: "0F766E",
+    colWidthsPct: [29, 16, 12, 16, 27],
+    colAligns: [AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.CENTER],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 16
+  }) : null;
+  const comp5CIndTable = content.hasComp5C ? buildStyledTable(["Resultados Complementarios 5C e IMO", "Resultado"], content.comp5CIndicatorsRows, {
+    headFill: "0369A1",
+    colWidthsPct: [40, 60],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 16
+  }) : null;
+  const propTable = content.hasProportionalities ? buildStyledTable(["Índice / Medida", "Resultado", "Clasificación", "Deportes Recomendados"], content.proportionalityRows, {
+    headFill: "0F766E",
+    colWidthsPct: [22, 12, 19, 47],
+    colAligns: [AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 15
+  }) : null;
+  const somatoSummaryTable = content.hasSomatotype ? buildStyledTable(["Parámetro Somatotípico", "Valor"], content.somatotypeSummaryRows, {
+    headFill: "0369A1",
+    colWidthsPct: [36, 64],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 17
+  }) : null;
+  const somatoComponentTable = content.hasSomatotype && content.somatotypeComponentRows.length > 0 ? buildStyledTable(["Componente", "Valor", "Escala (Tabla)", "Descripción"], content.somatotypeComponentRows, {
+    headFill: "0F766E",
+    colWidthsPct: [16, 10, 20, 54],
+    colAligns: [AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 16
+  }) : null;
+  const descriptionBox = content.hasSomatotype ? new Table({
+    width: {
+      size: PAGE_CONTENT_DXA,
+      type: WidthType.DXA
+    },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [PAGE_CONTENT_DXA],
+    borders: tableBorders,
+    rows: [new TableRow({
+      children: [new TableCell({
+        width: {
+          size: PAGE_CONTENT_DXA,
+          type: WidthType.DXA
+        },
+        shading: {
+          type: ShadingType.CLEAR,
+          fill: "F8FAFC"
+        },
+        margins: {
+          top: 90,
+          bottom: 90,
+          left: 120,
+          right: 120
+        },
+        children: [new Paragraph({
+          children: [new TextRun({
+            text: "Descripción del individuo/atleta:",
+            bold: true,
+            color: "0F172A",
+            size: 17,
+            font: "Calibri"
+          })]
+        }), new Paragraph({
+          spacing: {
+            before: 40
+          },
+          children: [new TextRun({
+            text: content.athleteDescription,
+            color: "334155",
+            size: 16.5,
+            font: "Calibri"
+          })]
+        })]
+      })]
+    })]
+  }) : null;
+  const sportCompareTable = content.hasSomatotype ? buildStyledTable(["Comparativa con Deporte Objetivo", "Referencia"], content.sportComparisonRows, {
+    headFill: "0369A1",
+    colWidthsPct: [40, 60],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 16
+  }) : null;
+  const somatoDocW = 385;
+  const somatoDocH = somatoImg ? Math.round(somatoImg.height / somatoImg.width * somatoDocW) : 0;
+  const children: (Table | Paragraph)[] = [mainTitleBanner, spacer(70), athleteInfoTable];
+  if (content.hasSilhouette && dimensionsSubTable && silhouetteImg) children.push(spacer(100), makeSectionHeader("1. SILUETA ANTROPOMÉTRICA 2D: MEDIDAS, PUNTOS Y NOMBRES"), spacer(50, true), dimensionsSubTable, spacer(70), new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: {
+      before: 0,
+      after: 0
+    },
+    children: [new ImageRun({
+      data: silhouetteImg.bytes,
+      transformation: {
+        width: silDocW,
+        height: silDocH
+      },
+      type: "png"
+    })]
+  }));
+  if (monthlyTable) {
+    if (content.hasSilhouette) children.push(new Paragraph({
+      pageBreakBefore: true,
+      spacing: {
+        before: 0,
+        after: 0,
+        line: 20,
+        lineRule: LineRuleType.EXACT
+      },
+      children: [new TextRun({
+        text: "",
+        size: 2
+      })]
+    }));else children.push(spacer(110));
+    children.push(makeSectionHeader("2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS"), spacer(50, true), monthlyTable);
+  }
+  if (vpcTable) children.push(spacer(120), makeSectionHeader("3. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)"), spacer(50, true), vpcTable);
+  if (comp4CTable || comp5CTable) {
+    const compTitle = comp5CTable ? "4. COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "4. COMPOSICIÓN CORPORAL (4 COMPONENTES ISAK)";
+    children.push(spacer(120), makeSectionHeader(compTitle), spacer(50, true));
+    if (comp4CTable) children.push(comp4CTable);
+    if (leeDetailTable) children.push(spacer(80), leeDetailTable);
+    if (comp5CTable && comp5CIndTable) children.push(spacer(comp4CTable ? 90 : 0), comp5CTable, spacer(80), comp5CIndTable);
+  }
+  if (propTable) children.push(spacer(120), makeSectionHeader("5. PROPORCIONALIDADES (RESULTADOS Y DEPORTES RECOMENDADOS)"), spacer(50, true), propTable);
+  if (content.hasSomatotype && somatoSummaryTable && descriptionBox && sportCompareTable && somatoImg) {
+    children.push(spacer(120), makeSectionHeader("6. SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA 2D"), spacer(50, true), somatoSummaryTable);
+    if (somatoComponentTable) children.push(spacer(80), somatoComponentTable);
+    children.push(spacer(80), descriptionBox, spacer(80), sportCompareTable, spacer(90), new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: {
+        before: 0,
+        after: 0
+      },
+      children: [new ImageRun({
+        data: somatoImg.bytes,
+        transformation: {
+          width: somatoDocW,
+          height: somatoDocH
+        },
+        type: "png"
+      })]
+    }));
+  }
+  const doc = new Document({
+    sections: [{
+      properties: {
+        page: {
+          size: {
+            width: 11906,
+            height: 16838
+          },
+          margin: {
+            top: 850,
+            bottom: 850,
+            left: 850,
+            right: 850,
+            header: 340,
+            footer: 340
+          }
+        }
+      },
+      footers: {
+        default: new Footer({
+          children: [new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [new TextRun({
+              text: "Evaluación Antropométrica · Página ",
+              size: 15,
+              color: "64748B",
+              font: "Calibri"
+            }), new TextRun({
+              children: [PageNumber.CURRENT],
+              size: 15,
+              color: "64748B",
+              font: "Calibri"
+            }), new TextRun({
+              text: " de ",
+              size: 15,
+              color: "64748B",
+              font: "Calibri"
+            }), new TextRun({
+              children: [PageNumber.TOTAL_PAGES],
+              size: 15,
+              color: "64748B",
+              font: "Calibri"
+            })]
+          })]
+        })
+      },
+      children
+    }]
+  });
+  const blob = await Packer.toBlob(doc);
+  const safeUserSlug = (content.effectiveProfile.athleteName || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_\-\s]/g, "").trim().replace(/\s+/g, "_");
+  const statureSuffix = content.effectiveProfile.stature > 0 ? `_${content.effectiveProfile.stature}cm` : "";
+  await saveOrShareBlob(blob, safeUserSlug ? `reporte_isak_${safeUserSlug}${statureSuffix}.docx` : `reporte_antropometrico_isak${statureSuffix}.docx`);
+}

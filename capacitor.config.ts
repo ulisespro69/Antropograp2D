@@ -6,11 +6,11 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: {
     allowMixedContent: false,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#ffffff',
   },
   ios: {
     contentInset: 'automatic',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#ffffff',
     scheme: 'Antropograp2D',
   },
   server: {

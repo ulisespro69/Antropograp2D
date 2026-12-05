@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Antropograp2D</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        color: #0f172a;
+        cursor: pointer;
+      }
+      .curtain {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 28px 36px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+      }
+      .logo {
+        width: 100%;
+        max-width: 520px;
+        height: auto;
+        max-height: 250px;
+        object-fit: contain;
+        animation: fadeScale 0.45s ease-out both;
+      }
+      .progress-track {
+        margin-top: 22px;
+        width: 220px;
+        height: 4px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+      }
+      .progress-bar {
+        width: 45%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #0369a1, #0ea5e9);
+        animation: slideLoad 1.3s ease-in-out infinite;
+      }
+      .hint {
+        margin-top: 12px;
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        color: #64748b;
+      }
+      @keyframes fadeScale {
+        from {
+          opacity: 0;
+          transform: scale(0.97);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      @keyframes slideLoad {
+        0% {
+          transform: translateX(-100%);
+        }
+        50% {
+          transform: translateX(120%);
+        }
+        100% {
+          transform: translateX(240%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="curtain" id="splash-curtain" role="button" tabindex="0" aria-label="Abrir Antropograp2D">
+      <img src="resources/splash.jpg" alt="Antropograp2D by A|SCIENCE" class="logo" />
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-bar"></div>
+      </div>
+      <p class="hint">Iniciando espacio antropométrico · Haz clic para abrir</p>
+    </main>
+    <script>
+      (function () {
+        var triggerOpen = function () {
+          if (window.electronSplash && typeof window.electronSplash.skip === 'function') {
+            window.electronSplash.skip();
+          }
+        };
+        document.getElementById('splash-curtain').addEventListener('click', triggerOpen);
+        window.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            triggerOpen();
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

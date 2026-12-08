@@ -17,7 +17,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'Antropograp2D',
           short_name: 'Antropo2D',
-          description: 'Evaluación antropométrica ISAK 2D, somatotipo, composición corporal 4C/5C, proporcionalidad y reportes PDF/Word.',
+          description: 'Evaluación antropométrica 2D, somatotipo, composición corporal 4C/5C, proporcionalidad y reportes PDF/Word.',
           theme_color: '#0284c7',
           background_color: '#ffffff',
           display: 'standalone',

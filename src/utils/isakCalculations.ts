@@ -286,7 +286,7 @@ export function computeFourComponent(
     sumThreeSkinfolds: 0,
     sumSixSkinfolds: 0,
     sumEightSkinfolds: 0,
-    method: customMethodName || "ISAK 4C",
+    method: customMethodName || "4C",
     leeResult,
     useLeeFormula
   };
@@ -1967,8 +1967,8 @@ export function computeFatFormulas(p: IsakProfile): FatFormulaResult[] {
   }, {
     id: "yuhasz",
     name: "Yuhasz",
-    equationType: "Carter (ISAK)",
-    population: "Atletas universitarios (adaptado por Carter en ISAK)",
+    equationType: "Carter",
+    population: "Atletas universitarios (adaptado por Carter)",
     caliper: "Harpenden / Lange",
     notes: "Requiere definir Sexo",
     applicable: true,

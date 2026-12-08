@@ -4,7 +4,7 @@ import { DEFAULT_ISAK_PROFILE, syncLandmarksFromIsak } from './isakCalculations'
 export const DEFAULT_LANDMARKS = syncLandmarksFromIsak(DEFAULT_ISAK_PROFILE);
 export const ANTHROPOMETRIC_PRESETS = [{
   id: "adult-standard",
-  name: "Adulto Estándar (ISAK Nivel 1 & 2)",
+  name: "Adulto Estándar (Nivel 1 & 2)",
   category: "Referencia General",
   description: "Perfil estándar de referencia poblacional masculino (175 cm, 72.5 kg).",
   height: 175,

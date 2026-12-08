@@ -2,7 +2,7 @@
   "name": "antropograp2d",
   "private": true,
   "version": "1.0.0",
-  "description": "Antropograp2D - Evaluación antropométrica ISAK 2D, composición corporal y reportes PDF/Word.",
+  "description": "Antropograp2D - Evaluación antropométrica 2D, composición corporal y reportes PDF/Word.",
   "author": "A|SCIENCE",
   "type": "module",
   "engines": {

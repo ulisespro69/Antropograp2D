@@ -122,7 +122,7 @@ export interface ReportPayload {
   fiveComponent: FiveComponentCalcResult;
   proportionalities: ProportionalityReportItem[];
   somatotype: SomatotypeCalcResult;
-  selectedSport: ExtendedSportProfile;
+  selectedSport?: ExtendedSportProfile;
   trialProfileMode?: 'restricted' | 'complete';
 }
 
@@ -766,8 +766,8 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       cells: ["SUMATORIAS DE PLIEGUES", "", "", "", "", "", ""],
       isGroupHeader: true
     });
-    const sum6Label = isRestricted ? "Suma 6 pliegues (mm)" : "Suma 6 pliegues ISAK (mm)";
-    const sum8Label = isRestricted ? "Suma 8 pliegues (mm)" : "Suma 8 pliegues ISAK (mm)";
+    const sum6Label = "Suma 6 pliegues (mm)";
+    const sum8Label = "Suma 8 pliegues (mm)";
     monthlyTableRows.push({
       cells: ["Suma 3 pliegues (mm)", ...slotProfiles.map(s => getSum3(s.profile))]
     }, {
@@ -806,7 +806,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   const leeAvailable = Boolean(leeActivated && effectiveFourComponent.leeResult?.isAvailable);
   const hasMuscle4C = leeAvailable || hasFatData && hasBoneData && p.bodyMass > 0;
   const hasResidual4C = p.bodyMass > 0 && (hasFatData || hasBoneData);
-  let selectedFatLabel = "Faulkner (Suma 4 ISAK)";
+  let selectedFatLabel = "Faulkner (Suma 4)";
   if (useCustomFat && effectiveSelectedFat) {
     const densText = effectiveSelectedFat.bodyDensity ? ` · D = ${effectiveSelectedFat.bodyDensity}` : "";
     selectedFatLabel = safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType}${densText})`);
@@ -818,9 +818,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   };
   const muscleMethodLabel = leeAvailable && effectiveFourComponent.leeResult
     ? `Fórmula de Lee (2000) · Etnia: ${ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity}`
-    : isRestricted
-      ? "Sustracción 4C (100% - Grasa - Ósea - Residual)"
-      : "Sustracción ISAK 4C (100% - Grasa - Ósea - Residual)";
+    : "Sustracción 4C (100% - Grasa - Ósea - Residual)";
   const bodyMassVal = Number(p.bodyMass || 0);
   const ffmKg = Math.max(0, Number((bodyMassVal - (effectiveFourComponent.fatMassKg || 0)).toFixed(2)));
   const ffmPercent = bodyMassVal > 0 ? Number((ffmKg / bodyMassVal * 100).toFixed(1)) : 0;
@@ -868,11 +866,13 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       return cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
     };
     athleteDescription = `${sexNarrative}${ageLabel ? ` de ${ageLabel} de edad` : ""} con un peso de ${massLabel} y una estatura de ${statureMLabel}. Presenta ${formatClause(tableClass.endomorphy.description)}, con un ${formatClause(tableClass.mesomorphy.description)} y ${formatClause(tableClass.ectomorphy.description)}.`;
-    const sportX = Number((selectedSport.targetEcto - selectedSport.targetEndo).toFixed(2));
-    const sportY = Number((2 * selectedSport.targetMeso - (selectedSport.targetEndo + selectedSport.targetEcto)).toFixed(2));
-    const sdd = Math.sqrt(Math.pow((computedSomato.x || 0) - sportX, 2) + Math.pow((computedSomato.y || 0) - sportY, 2)).toFixed(2);
-    const sportNameClean = selectedSport.name.replace(/\s*\([MF]\)$/i, "").trim();
-    sportComparisonRows.push(["Deporte Objetivo", sportNameClean], ["Somatotipo Objetivo (Endo - Meso - Ecto)", `${selectedSport.targetEndo.toFixed(1)} - ${selectedSport.targetMeso.toFixed(1)} - ${selectedSport.targetEcto.toFixed(1)}`], ["Distancia de Dispersión Somatotípica (SDD)", `d = ${sdd}`], ["Rango Referencia % Grasa / IMO", `${selectedSport.targetFatMin}% – ${selectedSport.targetFatMax}%  |  IMO: ${selectedSport.targetImoMin} – ${selectedSport.targetImoMax}`]);
+    if (selectedSport) {
+      const sportX = Number((selectedSport.targetEcto - selectedSport.targetEndo).toFixed(2));
+      const sportY = Number((2 * selectedSport.targetMeso - (selectedSport.targetEndo + selectedSport.targetEcto)).toFixed(2));
+      const sdd = Math.sqrt(Math.pow((computedSomato.x || 0) - sportX, 2) + Math.pow((computedSomato.y || 0) - sportY, 2)).toFixed(2);
+      const sportNameClean = selectedSport.name.replace(/\s*\([MF]\)$/i, "").trim();
+      sportComparisonRows.push(["Deporte Objetivo", sportNameClean], ["Somatotipo Objetivo (Endo - Meso - Ecto)", `${selectedSport.targetEndo.toFixed(1)} - ${selectedSport.targetMeso.toFixed(1)} - ${selectedSport.targetEcto.toFixed(1)}`], ["Distancia de Dispersión Somatotípica (SDD)", `d = ${sdd}`], ["Rango Referencia % Grasa / IMO", `${selectedSport.targetFatMin}% – ${selectedSport.targetFatMax}%  |  IMO: ${selectedSport.targetImoMin} – ${selectedSport.targetImoMax}`]);
+    }
   }
   return {
     hasAnyData,
@@ -1532,41 +1532,43 @@ export async function exportAnthropometryPdf(
     doc.setTextColor(51, 65, 85);
     doc.text(descLines, 19, y + 9.8);
     y += descBoxH + 4;
-    autoTable(doc, {
-      startY: y,
-      margin: {
-        left: margin,
-        right: margin
-      },
-      tableWidth: contentWidth,
-      theme: "grid",
-      styles: {
-        fontSize: 8.2,
-        cellPadding: 2.1,
-        textColor: [15, 23, 42],
-        lineColor: [203, 213, 225],
-        lineWidth: .2,
-        overflow: "linebreak"
-      },
-      headStyles: {
-        fillColor: [3, 105, 161],
-        textColor: [255, 255, 255],
-        fontStyle: "bold"
-      },
-      head: [["Comparativa con Deporte Objetivo", "Referencia"]],
-      body: content.sportComparisonRows,
-      columnStyles: {
-        0: {
-          fontStyle: "bold",
-          fillColor: [248, 250, 252],
-          cellWidth: 72
+    if (content.sportComparisonRows.length > 0) {
+      autoTable(doc, {
+        startY: y,
+        margin: {
+          left: margin,
+          right: margin
         },
-        1: {
-          cellWidth: 108
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          fontSize: 8.2,
+          cellPadding: 2.1,
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: .2,
+          overflow: "linebreak"
+        },
+        headStyles: {
+          fillColor: [3, 105, 161],
+          textColor: [255, 255, 255],
+          fontStyle: "bold"
+        },
+        head: [["Comparativa con Deporte Objetivo", "Referencia"]],
+        body: content.sportComparisonRows,
+        columnStyles: {
+          0: {
+            fontStyle: "bold",
+            fillColor: [248, 250, 252],
+            cellWidth: 72
+          },
+          1: {
+            cellWidth: 108
+          }
         }
-      }
-    });
-    y = getFinalY() + 4;
+      });
+      y = getFinalY() + 4;
+    }
     const somatoAspect = somatoImg.height / somatoImg.width;
     let somatoW = content.isRestricted ? 132 : 122;
     let somatoH = somatoW * somatoAspect;
@@ -2314,7 +2316,7 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
       })]
     })]
   }) : null;
-  const sportCompareTable = content.hasSomatotype ? buildStyledTable(["Comparativa con Deporte Objetivo", "Referencia"], content.sportComparisonRows, {
+  const sportCompareTable = content.hasSomatotype && content.sportComparisonRows.length > 0 ? buildStyledTable(["Comparativa con Deporte Objetivo", "Referencia"], content.sportComparisonRows, {
     headFill: "0369A1",
     colWidthsPct: [40, 60],
     firstColBold: true,
@@ -2362,7 +2364,7 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     }
     children.push(makeSectionHeader("5. PROPORCIONALIDADES (RESULTADOS Y DEPORTES RECOMENDADOS)"), spacer(50, true), propTable);
   }
-  if (content.hasSomatotype && somatoSummaryTable && descriptionBox && sportCompareTable && somatoImg) {
+  if (content.hasSomatotype && somatoSummaryTable && descriptionBox && somatoImg) {
     if (content.isRestricted && (monthlyTable || comp4CTable)) {
       children.push(pageBreakParagraph());
     } else {
@@ -2370,7 +2372,11 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     }
     children.push(makeSectionHeader(content.isRestricted ? "6. SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA" : "6. SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA 2D"), spacer(content.isRestricted ? 40 : 50, true), somatoSummaryTable);
     if (somatoComponentTable) children.push(spacer(content.isRestricted ? 60 : 80), somatoComponentTable);
-    children.push(spacer(content.isRestricted ? 60 : 80), descriptionBox, spacer(content.isRestricted ? 60 : 80), sportCompareTable, spacer(content.isRestricted ? 65 : 90), new Paragraph({
+    children.push(spacer(content.isRestricted ? 60 : 80), descriptionBox);
+    if (sportCompareTable) {
+      children.push(spacer(content.isRestricted ? 60 : 80), sportCompareTable);
+    }
+    children.push(spacer(content.isRestricted ? 65 : 90), new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: {
         before: 0,

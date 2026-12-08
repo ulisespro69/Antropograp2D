@@ -94,7 +94,7 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "revision": "b93c81be8c8b6ca12239f79dfdd0d2c9"
   }, {
     "url": "index.html",
-    "revision": "2f06b16bd22c1207d3961ce162224962"
+    "revision": "9ab8611d98f3443637927e2e6c6bf18f"
   }, {
     "url": "icon.svg",
     "revision": "a64e16fd6f80a2d167813c796b628c39"
@@ -111,10 +111,10 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/web-Drq0Ymku.js",
+    "url": "assets/web-UcPgOte2.js",
     "revision": null
   }, {
-    "url": "assets/web-B3QYBJ19.js",
+    "url": "assets/web-DaxfklQX.js",
     "revision": null
   }, {
     "url": "assets/purify.es-DnXlX6VJ.js",
@@ -192,16 +192,16 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "url": "assets/plus-jakarta-sans-latin-400-normal-BDKaGhyp.woff",
     "revision": null
   }, {
-    "url": "assets/index.es-CvRohm5h.js",
+    "url": "assets/index.es-CpwkKek1.js",
     "revision": null
   }, {
-    "url": "assets/index-CrtWglvS.css",
+    "url": "assets/index-DoN29gO9.css",
     "revision": null
   }, {
-    "url": "assets/index-B5Q_PChq.js",
+    "url": "assets/index-Brdln-AR.js",
     "revision": null
   }, {
-    "url": "assets/html2canvas-O_zkCHg-.js",
+    "url": "assets/html2canvas-PzWdx3OA.js",
     "revision": null
   }, {
     "url": "assets/aistudio/user_silhouette_white.png",
@@ -361,7 +361,7 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "revision": "c727ee74824c81602d326e916e5970ef"
   }, {
     "url": "manifest.webmanifest",
-    "revision": "331c9d8b4033476eb95146f12e92f012"
+    "revision": "8cf265f4a6c95c13d621d211736a387d"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html")));

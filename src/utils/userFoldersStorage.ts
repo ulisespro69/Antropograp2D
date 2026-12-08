@@ -60,17 +60,17 @@ export function loadGeneralFolderStore(): GeneralFolderStore {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {
-      rootFolderName: "Carpeta_General_ISAK",
+      rootFolderName: "Carpeta_General_Antropometria",
       folders: []
     };
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed.folders)) return {
-      rootFolderName: parsed.rootFolderName || "Carpeta_General_ISAK",
+      rootFolderName: parsed.rootFolderName === "Carpeta_General_ISAK" ? "Carpeta_General_Antropometria" : (parsed.rootFolderName || "Carpeta_General_Antropometria"),
       folders: parsed.folders
     };
   } catch {}
   return {
-    rootFolderName: "Carpeta_General_ISAK",
+    rootFolderName: "Carpeta_General_Antropometria",
     folders: []
   };
 }
@@ -112,7 +112,7 @@ export function upsertUserEvaluationInStore(store: GeneralFolderStore, record: U
   });
   nextFolders.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const nextStore = {
-    rootFolderName: store.rootFolderName || "Carpeta_General_ISAK",
+    rootFolderName: store.rootFolderName === "Carpeta_General_ISAK" ? "Carpeta_General_Antropometria" : (store.rootFolderName || "Carpeta_General_Antropometria"),
     folders: nextFolders
   };
   saveGeneralFolderStore(nextStore);
@@ -160,13 +160,13 @@ export interface BuildUserJsonParams {
   followUpHistory?: UserEvaluationRecord[];
 }
 export function buildUserJsonObject(params: BuildUserJsonParams) {
-  const cleanName = params.athleteName.trim() || "Usuario_ISAK";
+  const cleanName = params.athleteName.trim() || "Usuario";
   const profileWithName = {
     ...params.isakProfile,
     athleteName: cleanName
   };
   return {
-    app: "Antropograp2D - Evaluación Antropométrica ISAK",
+    app: "Antropograp2D - Evaluación Antropométrica",
     schemaVersion: "2.0",
     evaluationDate: profileWithName.measurementDate || new Date().toISOString().slice(0, 10),
     athleteProfile: {
@@ -217,10 +217,11 @@ export function downloadUserJsonFile(payload: ReturnType<typeof buildUserJsonObj
 }
 export async function downloadGeneralFolderZip(store: GeneralFolderStore): Promise<void> {
   const zip = new JSZip();
-  const root = zip.folder(store.rootFolderName || "Carpeta_General_ISAK");
+  const exportRootName = !store.rootFolderName || store.rootFolderName === "Carpeta_General_ISAK" ? "Carpeta_General_Antropometria" : store.rootFolderName;
+  const root = zip.folder(exportRootName);
   if (!root) return;
-  root.file("carpeta_general_indice.json", JSON.stringify(store, null, 2));
-  root.file("LEEME_CARPETA_GENERAL.txt", ["CARPETA GENERAL DE USUARIOS — ANTROPOGRAP2D (ISAK)", `Exportado: ${new Date().toLocaleString("es-MX")}`, `Total de carpetas de usuarios: ${store.folders.length}`, "", "Cada subcarpeta corresponde a un usuario y contiene sus archivos .json de evaluación", "para continuar su seguimiento en PC o dispositivos móviles.", "", ...store.folders.map((f, i) => `${i + 1}. ${f.folderName} (${f.records.length} evaluación/es)`)].join("\n"));
+  root.file("carpeta_general_indice.json", JSON.stringify({ ...store, rootFolderName: exportRootName }, null, 2));
+  root.file("LEEME_CARPETA_GENERAL.txt", ["CARPETA GENERAL DE USUARIOS — ANTROPOGRAP2D", `Exportado: ${new Date().toLocaleString("es-MX")}`, `Total de carpetas de usuarios: ${store.folders.length}`, "", "Cada subcarpeta corresponde a un usuario y contiene sus archivos .json de evaluación", "para continuar su seguimiento en PC o dispositivos móviles.", "", ...store.folders.map((f, i) => `${i + 1}. ${f.folderName} (${f.records.length} evaluación/es)`)].join("\n"));
   store.folders.forEach(folder => {
     const folderSlug = sanitizePathSegment(folder.folderName, "Usuario");
     const userSubfolder = root.folder(folderSlug);
@@ -244,7 +245,7 @@ export async function downloadGeneralFolderZip(store: GeneralFolderStore): Promi
   });
   await saveOrShareBlob(await zip.generateAsync({
     type: "blob"
-  }), `${store.rootFolderName || "Carpeta_General_ISAK"}.zip`);
+  }), `${exportRootName}.zip`);
 }
 export function parseSingleJsonObjectToRecords(rawObj: unknown, fallbackName: string): UserEvaluationRecord[] {
   if (!rawObj || typeof rawObj !== "object") return [];

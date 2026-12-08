@@ -94,7 +94,7 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "revision": "b93c81be8c8b6ca12239f79dfdd0d2c9"
   }, {
     "url": "index.html",
-    "revision": "99778f328ce967f40f5b7c24271127f3"
+    "revision": "4787088ac8f21bb1b0ef121e90f226aa"
   }, {
     "url": "icon.svg",
     "revision": "a64e16fd6f80a2d167813c796b628c39"
@@ -111,10 +111,10 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/web-Dvo-xb7n.js",
+    "url": "assets/web-BfqB-DpG.js",
     "revision": null
   }, {
-    "url": "assets/web-BrrhO39s.js",
+    "url": "assets/web-BPGqQCRX.js",
     "revision": null
   }, {
     "url": "assets/purify.es-DnXlX6VJ.js",
@@ -192,97 +192,16 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "url": "assets/plus-jakarta-sans-latin-400-normal-BDKaGhyp.woff",
     "revision": null
   }, {
-    "url": "assets/jetbrains-mono-vietnamese-600-normal-OWROknRo.woff",
+    "url": "assets/index.es-CuL7hJPf.js",
     "revision": null
   }, {
-    "url": "assets/jetbrains-mono-vietnamese-500-normal-DNRqzVM1.woff",
+    "url": "assets/index-S9YGg2Tw.js",
     "revision": null
   }, {
-    "url": "assets/jetbrains-mono-vietnamese-400-normal-CqNFfHCs.woff",
+    "url": "assets/index-DNfXrflM.css",
     "revision": null
   }, {
-    "url": "assets/jetbrains-mono-latin-ext-600-normal-DObL3zCW.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-ext-600-normal-BfB_LPfz.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-ext-500-normal-ckzbgY84.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-ext-500-normal-Cut-4mMH.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-ext-400-normal-fXTG6kC5.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-ext-400-normal-Bc8Ftmh3.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-600-normal-C8RAYTDA.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-600-normal-BfsvjouI.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-500-normal-CJOVTJB7.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-400-normal-V6pRDFza.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-latin-400-normal-6-qcROiO.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-greek-600-normal-mc2nkWzM.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-greek-600-normal-H7WoG9Et.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-greek-500-normal-JpySY46c.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-greek-500-normal-D7SFKleX.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-greek-400-normal-C190GLew.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-greek-400-normal-B9oWc5Lo.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-cyrillic-600-normal-EVf6-Yzo.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-cyrillic-600-normal-8K4wrrwR.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-cyrillic-500-normal-DmUKJPL_.woff2",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-cyrillic-500-normal-DJqRU3vO.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-cyrillic-400-normal-ugxPyKxw.woff",
-    "revision": null
-  }, {
-    "url": "assets/jetbrains-mono-cyrillic-400-normal-BEIGL1Tu.woff2",
-    "revision": null
-  }, {
-    "url": "assets/index.es-Dq_TTnL6.js",
-    "revision": null
-  }, {
-    "url": "assets/index-CQ8qXdDD.css",
-    "revision": null
-  }, {
-    "url": "assets/index-41IyVDNe.js",
-    "revision": null
-  }, {
-    "url": "assets/html2canvas-BzcVQQWQ.js",
+    "url": "assets/html2canvas-BMx6hQKf.js",
     "revision": null
   }, {
     "url": "assets/aistudio/user_silhouette_white.png",

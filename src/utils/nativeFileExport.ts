@@ -21,7 +21,10 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 export async function saveOrShareBlob(blob: Blob, filename: string): Promise<void> {
   if (Capacitor.isNativePlatform()) {
-    const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeFilename = filename
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9._-]/g, '_');
     const base64Data = await blobToBase64(blob);
 
     await Filesystem.writeFile({

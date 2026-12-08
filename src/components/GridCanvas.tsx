@@ -8,7 +8,6 @@ import React, {
 } from 'react';
 import { Maximize2, Move, ZoomIn, ZoomOut } from 'lucide-react';
 import { IsakProfile, LandmarkId, Point2D } from '../types/anthropometry';
-import { snapToStep, SYMMETRY_MAP } from '../utils/geometry';
 
 export interface GridCanvasRef {
   fitToScreen: () => void;
@@ -19,7 +18,7 @@ export interface GridCanvasRef {
 
 export interface GridCanvasProps {
   landmarks: Record<LandmarkId, Point2D>;
-  onLandmarksChange: (landmarks: Record<LandmarkId, Point2D>) => void;
+  onLandmarksChange?: (landmarks: Record<LandmarkId, Point2D>) => void;
   pixelsPerCm: number;
   onZoomPercentChange?: (percent: number) => void;
   showPoints: boolean;
@@ -95,7 +94,6 @@ export const LANDMARK_NAMES: Record<LandmarkId, { label: string; name: string }>
 };
 export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
   landmarks,
-  onLandmarksChange,
   pixelsPerCm,
   onZoomPercentChange,
   showPoints,
@@ -118,7 +116,6 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     x: 0,
     y: 0
   });
-  const [draggedPoint, setDraggedPoint] = useState<LandmarkId | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<LandmarkId | null>(null);
   const scale = pixelsPerCm * zoom;
   const pinchStartDistRef = useRef<number | null>(null);
@@ -281,7 +278,7 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
       }
       ctx.stroke();
       const labelStep = scale < 4 ? 20 : scale < 7 ? 10 : 5;
-      ctx.font = "10px \"JetBrains Mono\", monospace";
+      ctx.font = "10px \"Plus Jakarta Sans\", sans-serif";
       ctx.fillStyle = c.labels;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
@@ -426,10 +423,9 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     if (showPoints) landmarkList.forEach(id => {
       const sp = screenPoints[id];
       const isHovered = hoveredPoint === id;
-      const isDragged = draggedPoint === id;
       const nodeInfo = LANDMARK_NAMES[id];
-      const radius = isDragged ? 13 : isHovered ? 12 : 10;
-      if (isHovered || isDragged) {
+      const radius = isHovered ? 12 : 10;
+      if (isHovered) {
         ctx.beginPath();
         ctx.arc(sp.sx, sp.sy, radius + 4, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(2, 132, 199, 0.2)";
@@ -437,20 +433,20 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
       }
       ctx.beginPath();
       ctx.arc(sp.sx, sp.sy, radius, 0, Math.PI * 2);
-      ctx.fillStyle = isDragged ? c.activeFill : c.nodeFill;
+      ctx.fillStyle = c.nodeFill;
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = isDragged ? "#ffffff" : c.nodeStroke;
+      ctx.strokeStyle = c.nodeStroke;
       ctx.stroke();
       ctx.fillStyle = c.nodeText;
       ctx.font = "bold 10px \"Plus Jakarta Sans\", sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(nodeInfo.label, sp.sx, sp.sy);
-      if (isHovered || isDragged) {
+      if (isHovered) {
         const pt = pts[id];
         const coordText = `${nodeInfo.label} (${pt.x >= 0 ? "+" : ""}${pt.x.toFixed(1)} cm, ${pt.y.toFixed(1)} cm)`;
-        ctx.font = "11px \"JetBrains Mono\", monospace";
+        ctx.font = "11px \"Plus Jakarta Sans\", sans-serif";
         const textWidth = ctx.measureText(coordText).width;
         const tagX = sp.sx;
         const tagY = sp.sy - radius - 16;
@@ -466,43 +462,40 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
         ctx.textBaseline = "middle";
         ctx.fillText(coordText, tagX, tagY);
       }
-    });else if (hoveredPoint || draggedPoint) {
-      const activeId = draggedPoint || hoveredPoint;
-      if (activeId) {
-        const sp = screenPoints[activeId];
-        const nodeInfo = LANDMARK_NAMES[activeId];
-        ctx.beginPath();
-        ctx.arc(sp.sx, sp.sy, 7, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(2, 132, 199, 0.3)";
-        ctx.fill();
-        ctx.strokeStyle = "#0284c7";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        const pt = pts[activeId];
-        const coordText = `${nodeInfo.label} (${pt.x >= 0 ? "+" : ""}${pt.x.toFixed(1)} cm, ${pt.y.toFixed(1)} cm)`;
-        ctx.font = "11px \"JetBrains Mono\", monospace";
-        const textWidth = ctx.measureText(coordText).width;
-        const tagX = sp.sx;
-        const tagY = sp.sy - 18;
-        ctx.fillStyle = "#ffffff";
-        ctx.strokeStyle = "#0284c7";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect(tagX - textWidth / 2 - 8, tagY - 10, textWidth + 16, 20, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#0f172a";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(coordText, tagX, tagY);
-      }
+    });else if (hoveredPoint) {
+      const sp = screenPoints[hoveredPoint];
+      const nodeInfo = LANDMARK_NAMES[hoveredPoint];
+      ctx.beginPath();
+      ctx.arc(sp.sx, sp.sy, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(2, 132, 199, 0.3)";
+      ctx.fill();
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      const pt = pts[hoveredPoint];
+      const coordText = `${nodeInfo.label} (${pt.x >= 0 ? "+" : ""}${pt.x.toFixed(1)} cm, ${pt.y.toFixed(1)} cm)`;
+      ctx.font = "11px \"Plus Jakarta Sans\", sans-serif";
+      const textWidth = ctx.measureText(coordText).width;
+      const tagX = sp.sx;
+      const tagY = sp.sy - 18;
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(tagX - textWidth / 2 - 8, tagY - 10, textWidth + 16, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(coordText, tagX, tagY);
     }
-  }, [landmarks, pan, scale, hoveredPoint, draggedPoint, screenToWorld, worldToScreen, showGrid, showPoints, showDimensions, containerSize, isakProfile]);
+  }, [landmarks, pan, scale, hoveredPoint, screenToWorld, worldToScreen, showGrid, showPoints, showDimensions, containerSize, isakProfile]);
   const drawDimensionBadge = (ctx: CanvasRenderingContext2D, x: number, y: number, pointTag: string, valText: string, color = "#0284c7") => {
     const canvasW = ctx.canvas.getBoundingClientRect().width;
     const isCompact = canvasW < 480;
     ctx.save();
-    ctx.font = isCompact ? "bold 8.5px \"JetBrains Mono\", monospace" : "bold 9px \"JetBrains Mono\", monospace";
+    ctx.font = isCompact ? "bold 8.5px \"Plus Jakarta Sans\", sans-serif" : "bold 9px \"Plus Jakarta Sans\", sans-serif";
     const label = `${pointTag}: ${valText}`;
     const bw = ctx.measureText(label).width + 10;
     const bh = 17;
@@ -537,7 +530,7 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     ctx.moveTo(x2, y2 - 4);
     ctx.lineTo(x2, y2 + 4);
     ctx.stroke();
-    ctx.font = isCompact ? "bold 8.5px \"JetBrains Mono\", monospace" : "bold 9.5px \"JetBrains Mono\", monospace";
+    ctx.font = isCompact ? "bold 8.5px \"Plus Jakarta Sans\", sans-serif" : "bold 9.5px \"Plus Jakarta Sans\", sans-serif";
     const textW = ctx.measureText(text).width;
     const rawMx = (x1 + x2) / 2;
     const mx = Math.max(textW / 2 + 8, Math.min(canvasW - textW / 2 - 8, rawMx));
@@ -572,7 +565,7 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     const midY = (y1 + y2) / 2;
     ctx.translate(x + 10, midY);
     ctx.rotate(Math.PI / 2);
-    ctx.font = "bold 9.5px \"JetBrains Mono\", monospace";
+    ctx.font = "bold 9.5px \"Plus Jakarta Sans\", sans-serif";
     const textW = ctx.measureText(text).width;
     ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
     ctx.strokeStyle = color;
@@ -590,34 +583,11 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
   };
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-    if (landmarks.N.y < 120 || landmarks.N.y > 230) {
-      setIsPanning(true);
-      setPanStart({
-        x: e.clientX - pan.x,
-        y: e.clientY - pan.y
-      });
-      return;
-    }
-    const hitRadius = 16;
-    let clickedId: LandmarkId | null = null;
-    if (showPoints) for (const id of ["N", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "M_L", "M_R", "K", "L"] as LandmarkId[]) {
-      const pt = landmarks[id];
-      const sp = worldToScreen(pt.x, pt.y, rect.width, rect.height);
-      if (Math.hypot(sp.sx - sx, sp.sy - sy) <= hitRadius) {
-        clickedId = id;
-        break;
-      }
-    }
-    if (clickedId) setDraggedPoint(clickedId);else {
-      setIsPanning(true);
-      setPanStart({
-        x: e.clientX - pan.x,
-        y: e.clientY - pan.y
-      });
-    }
+    setIsPanning(true);
+    setPanStart({
+      x: e.clientX - pan.x,
+      y: e.clientY - pan.y
+    });
   };
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!canvasRef.current) return;
@@ -630,28 +600,6 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
         x: e.clientX - panStart.x,
         y: e.clientY - panStart.y
       });
-      return;
-    }
-    if (draggedPoint) {
-      const worldPos = screenToWorld(sx, sy, rect.width, rect.height);
-      let newX = snapToStep(worldPos.wx, 1);
-      let newY = Math.max(0, snapToStep(worldPos.wy, 1));
-      if (draggedPoint === "N") newX = 0;
-      const updated = {
-        ...landmarks
-      };
-      updated[draggedPoint] = {
-        x: Number(newX.toFixed(1)),
-        y: Number(newY.toFixed(1))
-      };
-      if (SYMMETRY_MAP[draggedPoint]) {
-        const mirrorId = SYMMETRY_MAP[draggedPoint];
-        updated[mirrorId] = {
-          x: Number((-newX).toFixed(1)),
-          y: Number(newY.toFixed(1))
-        };
-      }
-      onLandmarksChange(updated);
       return;
     }
     if (isPanning) {
@@ -678,7 +626,6 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     setHoveredPoint(foundHover);
   };
   const handleMouseUp = () => {
-    setDraggedPoint(null);
     setIsPanning(false);
   };
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -688,50 +635,25 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
   };
   const handleTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
     if (!canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
     if (e.touches.length === 2) {
       const t1 = e.touches[0];
       const t2 = e.touches[1];
       pinchStartDistRef.current = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
       pinchStartZoomRef.current = zoom;
-      setDraggedPoint(null);
       setIsPanning(false);
       return;
     }
     if (e.touches.length === 1) {
       const touch = e.touches[0];
-      const sx = touch.clientX - rect.left;
-      const sy = touch.clientY - rect.top;
-      if (landmarks.N.y < 120 || landmarks.N.y > 230) {
-        setIsPanning(true);
-        setPanStart({
-          x: touch.clientX - pan.x,
-          y: touch.clientY - pan.y
-        });
-        return;
-      }
-      const touchHitRadius = 26;
-      let clickedId: LandmarkId | null = null;
-      if (showPoints) for (const id of ["N", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "M_L", "M_R", "K", "L"] as LandmarkId[]) {
-        const pt = landmarks[id];
-        const sp = worldToScreen(pt.x, pt.y, rect.width, rect.height);
-        if (Math.hypot(sp.sx - sx, sp.sy - sy) <= touchHitRadius) {
-          clickedId = id;
-          break;
-        }
-      }
-      if (clickedId) setDraggedPoint(clickedId);else {
-        setIsPanning(true);
-        setPanStart({
-          x: touch.clientX - pan.x,
-          y: touch.clientY - pan.y
-        });
-      }
+      setIsPanning(true);
+      setPanStart({
+        x: touch.clientX - pan.x,
+        y: touch.clientY - pan.y
+      });
     }
   };
   const handleTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
     if (!canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
     if (e.touches.length === 2 && pinchStartDistRef.current !== null) {
       const t1 = e.touches[0];
       const t2 = e.touches[1];
@@ -743,45 +665,17 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
       }
       return;
     }
-    if (e.touches.length === 1) {
+    if (e.touches.length === 1 && isPanning) {
       const touch = e.touches[0];
-      const sx = touch.clientX - rect.left;
-      const sy = touch.clientY - rect.top;
-      if (draggedPoint) {
-        const worldPos = screenToWorld(sx, sy, rect.width, rect.height);
-        let newX = snapToStep(worldPos.wx, 1);
-        let newY = Math.max(0, snapToStep(worldPos.wy, 1));
-        if (draggedPoint === "N") newX = 0;
-        const updated = {
-          ...landmarks
-        };
-        updated[draggedPoint] = {
-          x: Number(newX.toFixed(1)),
-          y: Number(newY.toFixed(1))
-        };
-        if (SYMMETRY_MAP[draggedPoint]) {
-          const mirrorId = SYMMETRY_MAP[draggedPoint];
-          updated[mirrorId] = {
-            x: Number((-newX).toFixed(1)),
-            y: Number(newY.toFixed(1))
-          };
-        }
-        onLandmarksChange(updated);
-        return;
-      }
-      if (isPanning) {
-        setPan({
-          x: touch.clientX - panStart.x,
-          y: touch.clientY - panStart.y
-        });
-        return;
-      }
+      setPan({
+        x: touch.clientX - panStart.x,
+        y: touch.clientY - panStart.y
+      });
     }
   };
   const handleTouchEnd = () => {
-    setDraggedPoint(null);
     setIsPanning(false);
     pinchStartDistRef.current = null;
   };
-  return <div ref={containerRef} className="relative w-full h-full flex flex-col select-none overflow-hidden touch-none">{landmarks.N.y >= 120 && landmarks.N.y <= 230 && <div className="hidden sm:flex absolute bottom-3 left-3 z-10 pointer-events-none items-center gap-2 text-[11px] text-slate-600 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md border border-slate-200 shadow-xs max-w-[calc(100%-175px)] lg:max-w-[calc(100%-24px)]"><Move className="w-3.5 h-3.5 text-sky-600 shrink-0" /><span className="leading-snug">{showPoints ? "Arrastra los puntos A-N para ajustar · Rueda o pellizco: Zoom · Arrastra fondo: Mover" : "Puntos ocultos · Arrastra para mover lienzo · Rueda o pellizco: Zoom"}</span></div>}<div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-sm p-1 rounded-lg border border-slate-200 shadow-sm sm:hidden"><button onClick={() => setZoom(z => Math.max(z / 1.25, .05))} className="w-9 h-9 flex items-center justify-center rounded-md bg-slate-50 active:bg-slate-200 text-slate-700" title="Alejar zoom" aria-label="Alejar zoom"><ZoomOut className="w-4 h-4 text-sky-600" /></button><span className="text-[11px] font-mono font-bold text-slate-700 px-1.5 tabular-nums">{Math.round(zoom * 100)}%</span><button onClick={() => setZoom(z => Math.min(z * 1.25, 5))} className="w-9 h-9 flex items-center justify-center rounded-md bg-slate-50 active:bg-slate-200 text-slate-700" title="Acercar zoom" aria-label="Acercar zoom"><ZoomIn className="w-4 h-4 text-sky-600" /></button><button onClick={fitToModel} className="w-9 h-9 flex items-center justify-center rounded-md bg-sky-50 active:bg-sky-100 text-sky-700 ml-0.5 border border-sky-200" title="Ajustar a pantalla" aria-label="Ajustar a pantalla"><Maximize2 className="w-3.5 h-3.5" /></button></div><canvas ref={canvasRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={handleWheel} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} className={`w-full h-full flex-1 touch-none ${isPanning ? "cursor-grabbing" : draggedPoint ? "cursor-crosshair" : "cursor-default"}`} /></div>;
+  return <div ref={containerRef} className="relative w-full h-full flex flex-col select-none overflow-hidden touch-none">{landmarks.N.y >= 120 && landmarks.N.y <= 230 && <div className="hidden sm:flex absolute bottom-3 left-3 z-10 pointer-events-none items-center gap-2 text-[11px] text-slate-600 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md border border-slate-200 shadow-xs max-w-[calc(100%-175px)] lg:max-w-[calc(100%-24px)]"><Move className="w-3.5 h-3.5 text-sky-600 shrink-0" /><span className="leading-snug">{showPoints ? "Puntos A-N calculados desde los datos · Arrastra para mover · Rueda o pellizco: Zoom" : "Puntos ocultos · Arrastra para mover lienzo · Rueda o pellizco: Zoom"}</span></div>}<div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-sm p-1 rounded-lg border border-slate-200 shadow-sm sm:hidden"><button onClick={() => setZoom(z => Math.max(z / 1.25, .05))} className="w-9 h-9 flex items-center justify-center rounded-md bg-slate-50 active:bg-slate-200 text-slate-700" title="Alejar zoom" aria-label="Alejar zoom"><ZoomOut className="w-4 h-4 text-sky-600" /></button><span className="text-[11px] font-mono font-bold text-slate-700 px-1.5 tabular-nums">{Math.round(zoom * 100)}%</span><button onClick={() => setZoom(z => Math.min(z * 1.25, 5))} className="w-9 h-9 flex items-center justify-center rounded-md bg-slate-50 active:bg-slate-200 text-slate-700" title="Acercar zoom" aria-label="Acercar zoom"><ZoomIn className="w-4 h-4 text-sky-600" /></button><button onClick={fitToModel} className="w-9 h-9 flex items-center justify-center rounded-md bg-sky-50 active:bg-sky-100 text-sky-700 ml-0.5 border border-sky-200" title="Ajustar a pantalla" aria-label="Ajustar a pantalla"><Maximize2 className="w-3.5 h-3.5" /></button></div><canvas ref={canvasRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={handleWheel} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} className={`w-full h-full flex-1 touch-none ${isPanning ? "cursor-grabbing" : "cursor-default"}`} /></div>;
 });

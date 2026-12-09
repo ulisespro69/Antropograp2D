@@ -1,5 +1,5 @@
 import React from 'react';
-import { SomatotypeCalcResult } from '../utils/isakCalculations';
+import { formatTargetSportDisplayName, SomatotypeCalcResult } from '../utils/isakCalculations';
 import { ExtendedSportProfile } from '../utils/mexicoSportsData';
 
 export interface SomatochartProps {
@@ -28,7 +28,7 @@ export const Somatochart: React.FC<SomatochartProps> = ({
   const sportScreenY = centerY - sportY * scaleY;
   const somatotypeDistance = hasValidCoords && hasSportTarget ? Math.sqrt(Math.pow(athX - sportX, 2) + Math.pow(athY - sportY, 2)).toFixed(2) : null;
   const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
-  const sportLabel = sport?.name || "Objetivo";
+  const sportLabel = sport ? formatTargetSportDisplayName(sport) || "Objetivo" : "Objetivo";
   const sportFontSize = sportLabel.length > 28 ? 12 : sportLabel.length > 20 ? 13.5 : 15;
   const sportRectW = Math.max(130, Math.min(340, sportLabel.length * (sportFontSize * .58) + 28));
   const sportHalfW = sportRectW / 2;

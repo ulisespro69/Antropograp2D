@@ -197,6 +197,19 @@ export const DEFAULT_ISAK_PROFILE: IsakProfile = {
 *     Afrodescendiente: +1
 *     Asiático: -1.2
 */
+export function getEffectiveChronologicalAge(p: IsakProfile): number {
+  if (p.age && p.age > 0) return p.age;
+  if (p.measurementDate && p.birthDate) {
+    const m = new Date(p.measurementDate);
+    const b = new Date(p.birthDate);
+    if (!isNaN(m.getTime()) && !isNaN(b.getTime())) {
+      const diffMs = m.getTime() - b.getTime();
+      if (diffMs >= 0) return Math.round(diffMs / 315576e5 * 10) / 10;
+    }
+  }
+  return 0;
+}
+
 export function computeLeeMuscleMass(
   p: IsakProfile,
   ethnicity: EthnicityType = "caucasian",
@@ -217,14 +230,15 @@ export function computeLeeMuscleMass(
   const medialCalf = p.medialCalf || 0;
   if (calfGirth <= 0) missing.push("Pantorrilla máxima");
   if (medialCalf <= 0) missing.push("Pliegue pantorrilla");
-  if (!p.age || p.age <= 0) missing.push("Edad");
+  const effectiveAge = getEffectiveChronologicalAge(p);
+  if (effectiveAge <= 0) missing.push("Edad");
   const pi = Math.PI;
   const H = stature / 100;
   const CAG = Math.max(0, armGirth - pi * triceps / 10);
   const CTG = Math.max(0, thighGirth - pi * frontThigh / 10);
   const CCG = Math.max(0, calfGirth - pi * medialCalf / 10);
   const sexoVal = p.sex === "M" ? 1 : 0;
-  const edadVal = p.age || 0;
+  const edadVal = effectiveAge;
   let razaVal = 0;
   if (ethnicity === "african") razaVal = 1;else if (ethnicity === "asian") razaVal = -1.2;else razaVal = 0;
   if (missing.length > 0 || H <= 0) return {
@@ -302,7 +316,8 @@ export function computeFourComponent(
     if (p.subscapular <= 0) missingFields4C.push("Pliegue Subescapular");
     if (p.supraspinale <= 0) missingFields4C.push("Pliegue Supraespinal");
     if (p.abdominal <= 0) missingFields4C.push("Pliegue Abdominal");
-    if (sum4 > 0) {
+    const hasAllFaulkner4 = p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.abdominal > 0;
+    if (hasAllFaulkner4 && sum4 > 0) {
       if (p.sex === "M") fatPercent = sum4 * .153 + 5.783;else fatPercent = sum4 * .213 + 7.9;
       fatPercent = Math.max(3, Math.min(55, fatPercent));
     } else fatPercent = 0;
@@ -311,7 +326,7 @@ export function computeFourComponent(
   const statureM = (p.stature || 0) / 100;
   const femM = (p.femoral || 0) / 100;
   const biestM = (p.biestyloid || 0) / 100;
-  if (femM <= 0) missingFields4C.push("Diámetro Femoral®");
+  if (femM <= 0) missingFields4C.push("Diámetro Femoral");
   if (biestM <= 0) missingFields4C.push("Diámetro Biestiloideo");
   const boneFactor = Math.pow(statureM, 2) * femM * biestM * 400;
   let boneMassKg = 0;
@@ -326,7 +341,7 @@ export function computeFourComponent(
     muscleMassKg = leeResult.muscleMassKg;
     muscleMassPercent = leeResult.muscleMassPercent;
     methodLabel += " · MME Lee (2000)";
-  } else {
+  } else if (fatPercent > 0 && boneMassPercent > 0) {
     muscleMassPercent = Math.max(0, 100 - (fatPercent + boneMassPercent + residualMassPercent));
     muscleMassKg = p.bodyMass > 0 ? p.bodyMass * muscleMassPercent / 100 : 0;
   }
@@ -397,8 +412,8 @@ export function computeFiveComponent(p: IsakProfile): FiveComponentCalcResult {
   if (!p.waistGirth) kerrMissing.push("Perímetro Cintura");
   if (!p.biacromial) kerrMissing.push("Diámetro Biacromial");
   if (!p.biiliocristal) kerrMissing.push("Diámetro Biiliocristal");
-  if (!p.humeral) kerrMissing.push("Diámetro Humeral®");
-  if (!p.femoral) kerrMissing.push("Diámetro Femoral®");
+  if (!p.humeral) kerrMissing.push("Diámetro Humeral");
+  if (!p.femoral) kerrMissing.push("Diámetro Femoral");
   if (!p.transverseChest) kerrMissing.push("Diámetro Tórax transverso");
   if (!p.apChest) kerrMissing.push("Diámetro Tórax A-P");
   if (!p.sittingHeight) kerrMissing.push("Estatura Sentado (estimada al 52% si falta)");
@@ -425,7 +440,8 @@ export function computeFiveComponent(p: IsakProfile): FiveComponentCalcResult {
   const sRes = dApch + dTrch + pWc;
   const zResidual = (sRes * sittingRatio - 109.35) / 7.08;
   const rawResidualKg = Math.max(.5, (zResidual * 1.24 + 6.1) / Math.pow(sittingRatio, 3));
-  const age = p.age ?? 20;
+  const effectiveAge = getEffectiveChronologicalAge(p);
+  const age = effectiveAge > 0 ? effectiveAge : 25;
   let csa = 70.691;
   if (age > 12) csa = p.sex === "M" ? 68.308 : 73.704;else csa = 70.691;
   const sa = csa * Math.pow(p.bodyMass, .425) * Math.pow(p.stature, .725) / 1e4;
@@ -543,7 +559,7 @@ export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
   const maxT = Math.max(endoT, mesoT, ectoT);
   const minT = Math.min(endoT, mesoT, ectoT);
   let classification = "Central";
-  if (maxT - minT <= 5) classification = "Central";else if (Math.abs(endoT - mesoT) <= 5 && ectoT < endoT && ectoT < mesoT) classification = "Mesomorfo – Endomorfo";else if (Math.abs(ectoT - mesoT) <= 5 && endoT < ectoT && endoT < mesoT) classification = "Mesomorfo – Ectomorfo";else if (Math.abs(endoT - ectoT) <= 5 && mesoT < endoT && mesoT < ectoT) classification = "Endomorfo – Ectomorfo";else if (mesoT > endoT && mesoT > ectoT) {
+  if (maxT - minT <= 5) classification = "Central";else if (Math.abs(endoT - mesoT) <= 5 && ectoT < endoT && ectoT < mesoT) classification = "Endomorfo – Mesomorfo";else if (Math.abs(ectoT - mesoT) <= 5 && endoT < ectoT && endoT < mesoT) classification = "Mesomorfo – Ectomorfo";else if (Math.abs(endoT - ectoT) <= 5 && mesoT < endoT && mesoT < ectoT) classification = "Endomorfo – Ectomorfo";else if (mesoT > endoT && mesoT > ectoT) {
     if (Math.abs(endoT - ectoT) <= 5) classification = "Mesomorfo balanceado";else if (endoT > ectoT) classification = "Endo-Mesomorfo";else classification = "Ecto-Mesomorfo";
   } else if (endoT > mesoT && endoT > ectoT) {
     if (Math.abs(mesoT - ectoT) <= 5) classification = "Endomorfo balanceado";else if (mesoT > ectoT) classification = "Meso-Endomorfo";else classification = "Ecto-Endomorfo";
@@ -590,17 +606,17 @@ export function classifySomatotypeComponents(endomorphy: number, mesomorphy: num
       },
       moderado: {
         level: "Moderado",
-        range: "3 a 5,5",
+        range: "3,0 a 5,0",
         description: "Moderada adiposidad relativa. Apariencia más blanda."
       },
       alto: {
         level: "Alto",
-        range: "5,5 a 7",
+        range: "5,5 a 7,0",
         description: "Alta adiposidad relativa. Grasa subcutánea abundante. Acumulación de grasa en el abdomen."
       },
       muy_alto: {
         level: "Muy alto",
-        range: "7,5-",
+        range: "≥ 7,5",
         description: "Adiposidad relativa muy alta. Clara acumulación de grasa subcutánea, especialmente en abdomen."
       }
     }[endoKey],
@@ -612,17 +628,17 @@ export function classifySomatotypeComponents(endomorphy: number, mesomorphy: num
       },
       moderado: {
         level: "Moderado",
-        range: "3 a 5,5",
+        range: "3,0 a 5,0",
         description: "Desarrollo músculo esquelético relativo moderado. Mayor volumen de músculos y huesos."
       },
       alto: {
         level: "Alto",
-        range: "5,5 a 7",
+        range: "5,5 a 7,0",
         description: "Alto desarrollo músculo esquelético relativo. Diámetros óseos y musculares grandes."
       },
       muy_alto: {
         level: "Muy alto",
-        range: "7,5-",
+        range: "≥ 7,5",
         description: "Muy alto desarrollo músculo esquelético relativo. Músculos y esqueleto muy grandes."
       }
     }[mesoKey],
@@ -634,21 +650,80 @@ export function classifySomatotypeComponents(endomorphy: number, mesomorphy: num
       },
       moderado: {
         level: "Moderado",
-        range: "3 a 5,5",
+        range: "3,0 a 5,0",
         description: "Linealidad relativa moderada. Menos volumen por unidad de altura."
       },
       alto: {
         level: "Alto",
-        range: "5,5 a 7",
-        description: "Linealidad relativa moderada. Poco volumen por unidad de altura."
+        range: "5,5 a 7,0",
+        description: "Linealidad relativa alta. Poco volumen por unidad de altura."
       },
       muy_alto: {
         level: "Muy alto",
-        range: "7,5-",
+        range: "≥ 7,5",
         description: "Linealidad relativa muy alta. Volumen muy pequeño por unidad de altura. Individuos muy delgados."
       }
     }[ectoKey]
   };
+}
+/**
+ * Genera la descripción narrativa del individuo/atleta conforme a Somatotipo.pdf y Ajuste N1/N2
+ */
+export function buildAthleteSomatotypeDescription(params: {
+  sex?: 'M' | 'F';
+  ageYears?: number;
+  bodyMass?: number;
+  statureCm?: number;
+  endomorphy: number;
+  mesomorphy: number;
+  ectomorphy: number;
+}): string {
+  const sexLabel = params.sex === "F" ? "Mujer" : "Hombre";
+  const ageVal = Number(params.ageYears || 0);
+  const agePart = ageVal > 0 ? ` de ${ageVal} años de edad` : "";
+  const massVal = Number(params.bodyMass || 0);
+  const statureM = ((params.statureCm || 0) / 100).toFixed(2);
+  const endoKey = getSomatotypeLevelKey(params.endomorphy);
+  const mesoKey = getSomatotypeLevelKey(params.mesomorphy);
+  const ectoKey = getSomatotypeLevelKey(params.ectomorphy);
+  const endoPhrase: Record<'bajo' | 'moderado' | 'alto' | 'muy_alto', string> = {
+    bajo: "poca grasa subcutánea",
+    moderado: "moderada adiposidad relativa",
+    alto: "alta adiposidad relativa",
+    muy_alto: "extremadamente alta adiposidad relativa"
+  };
+  const mesoPhrase: Record<'bajo' | 'moderado' | 'alto' | 'muy_alto', string> = {
+    bajo: "bajo desarrollo musculo-esquelético",
+    moderado: "moderado desarrollo musculo-esquelético",
+    alto: "alto desarrollo musculo-esquelético",
+    muy_alto: "desarrollo musculo-esquelético extremadamente alto"
+  };
+  const ectoPhrase: Record<'bajo' | 'moderado' | 'alto' | 'muy_alto', string> = {
+    bajo: "baja linealidad relativa",
+    moderado: "moderada linealidad relativa",
+    alto: "alta linealidad relativa",
+    muy_alto: "extremadamente alta linealidad relativa"
+  };
+  return `${sexLabel}${agePart} con un peso de ${massVal} kg y una estatura de ${statureM} m. Presenta ${endoPhrase[endoKey]}, con un ${mesoPhrase[mesoKey]} y ${ectoPhrase[ectoKey]}.`;
+}
+/**
+ * Formatea el nombre del deporte objetivo agregando "(Mexicano)" para perfiles de Deporte/México
+ */
+export function formatTargetSportDisplayName(
+  sport: Pick<ExtendedSportProfile, 'name' | 'origin'>,
+  options?: { sentenceCase?: boolean }
+): string {
+  const cleaned = (sport?.name || "").replace(/\s*\([MF]\)$/i, "").trim();
+  if (!cleaned) return "";
+  let baseName = cleaned;
+  if (options?.sentenceCase) {
+    const lower = cleaned.toLowerCase();
+    baseName = lower.charAt(0).toUpperCase() + lower.slice(1);
+  }
+  if (sport?.origin === "mexico" && !/\(mexicano\)$/i.test(baseName)) {
+    return `${baseName} (Mexicano)`;
+  }
+  return baseName;
 }
 /**
 * Perfiles Deportivos de Referencia ISAK
@@ -1623,8 +1698,9 @@ export function syncLandmarksFromIsak(p: IsakProfile): Record<LandmarkId, Point2
 */
 export function computeFatFormulas(p: IsakProfile): FatFormulaResult[] {
   const mass = p.bodyMass > 0 ? p.bodyMass : 0;
-  const age = p.age > 0 ? p.age : 25;
-  const hasExplicitAge = (p.age || 0) > 0;
+  const effectiveAge = getEffectiveChronologicalAge(p);
+  const age = effectiveAge > 0 ? effectiveAge : 25;
+  const hasExplicitAge = effectiveAge > 0;
   const isMale = p.sex === "M";
   const iliacOrSupra = p.iliacCrest > 0 ? p.iliacCrest : p.supraspinale;
   const durninSkinfolds = [{
@@ -1749,7 +1825,7 @@ export function computeFatFormulas(p: IsakProfile): FatFormulaResult[] {
     name: "Tríceps",
     val: p.triceps
   }, {
-    name: "Supraespinal",
+    name: "Cresta ilíaca / Supraespinal",
     val: iliacOrSupra
   }, {
     name: "Muslo anterior",
@@ -1796,8 +1872,8 @@ export function computeFatFormulas(p: IsakProfile): FatFormulaResult[] {
     name: "Subescapular",
     val: p.subscapular
   }, {
-    name: "Muslo anterior",
-    val: p.frontThigh
+    name: "Axilar",
+    val: p.axillary
   }] : [{
     name: "Tríceps",
     val: p.triceps
@@ -1805,15 +1881,21 @@ export function computeFatFormulas(p: IsakProfile): FatFormulaResult[] {
     name: "Subescapular",
     val: p.subscapular
   }, {
-    name: "Supraespinal",
-    val: p.supraspinale
+    name: "Cresta ilíaca / Supraespinal",
+    val: iliacOrSupra
   }];
   const thorlandAvailable = thorlandSkinfolds.every(s => s.val > 0) && mass > 0;
   let thorlandDensity = 0;
   let thorlandPercent = 0;
   let thorlandKg = 0;
   if (thorlandAvailable) {
-    if (isMale) thorlandDensity = 1.1091 - 52e-5 * (p.triceps + p.subscapular + p.frontThigh);else thorlandDensity = 1.0987 - 7e-4 * (p.triceps + p.subscapular + p.supraspinale);
+    if (isMale) {
+      const sum3 = p.triceps + p.subscapular + p.axillary;
+      thorlandDensity = 1.1136 - .00154 * sum3 + 516e-8 * Math.pow(sum3, 2);
+    } else {
+      const sum3 = p.triceps + p.subscapular + iliacOrSupra;
+      thorlandDensity = 1.0987 - .00122 * sum3 + 263e-8 * Math.pow(sum3, 2);
+    }
     thorlandPercent = 495 / thorlandDensity - 450;
     thorlandPercent = Math.max(3, Math.min(55, thorlandPercent));
     thorlandKg = mass * thorlandPercent / 100;
@@ -1912,12 +1994,12 @@ export function computeFatFormulas(p: IsakProfile): FatFormulaResult[] {
     equationType: "Siri",
     population: "Adultos caucásicos generales y físicamente activos (18-61 años)",
     caliper: "Lange (validado con Harpenden)",
-    notes: (isMale ? "Varones: Pectoral + Abdominal + Muslo anterior" : "Mujeres: Tríceps + Supraespinal + Muslo anterior") + (hasExplicitAge ? "" : " (Edad ref.: 25 a.)"),
+    notes: (isMale ? "Varones: Pectoral + Abdominal + Muslo anterior" : "Mujeres: Tríceps + Cresta ilíaca / Supraespinal + Muslo anterior") + (hasExplicitAge ? "" : " (Edad ref.: 25 a.)"),
     applicable: true,
     bodyDensity: jpDensity > 0 ? Number(jpDensity.toFixed(4)) : void 0,
     fatPercent: Number(jpPercent.toFixed(1)),
     fatKg: Number(jpKg.toFixed(2)),
-    skinfoldsRequired: isMale ? ["Pectoral", "Abdominal", "Muslo anterior"] : ["Tríceps", "Supraespinal", "Muslo anterior"],
+    skinfoldsRequired: isMale ? ["Pectoral", "Abdominal", "Muslo anterior"] : ["Tríceps", "Cresta ilíaca / Supraespinal", "Muslo anterior"],
     isAvailable: jpAvailable,
     missingSkinfolds: jpSkinfolds.filter(s => s.val <= 0).map(s => s.name)
   }, {
@@ -1941,12 +2023,12 @@ export function computeFatFormulas(p: IsakProfile): FatFormulaResult[] {
     equationType: "Siri",
     population: "Atletas adolescentes y jóvenes de competencia y élite (14-22 años)",
     caliper: "Lange",
-    notes: "Requiere definir Sexo",
+    notes: isMale ? "Varones Σ3: Tríceps + Subescapular + Axilar" : "Mujeres Σ3: Tríceps + Subescapular + Cresta ilíaca / Supraespinal",
     applicable: true,
     bodyDensity: thorlandDensity > 0 ? Number(thorlandDensity.toFixed(4)) : void 0,
     fatPercent: Number(thorlandPercent.toFixed(1)),
     fatKg: Number(thorlandKg.toFixed(2)),
-    skinfoldsRequired: isMale ? ["Tríceps", "Subescapular", "Muslo anterior"] : ["Tríceps", "Subescapular", "Supraespinal"],
+    skinfoldsRequired: isMale ? ["Tríceps", "Subescapular", "Axilar"] : ["Tríceps", "Subescapular", "Cresta ilíaca / Supraespinal"],
     isAvailable: thorlandAvailable,
     missingSkinfolds: thorlandSkinfolds.filter(s => s.val <= 0).map(s => s.name)
   }, {

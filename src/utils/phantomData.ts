@@ -249,56 +249,56 @@ export const PHANTOM_TABLE = [{
   unit: "mm",
   p: 15.4,
   s: 4.47,
-  d: 0
+  d: 1
 }, {
   category: "Pliegues",
   name: "Subescapular",
   unit: "mm",
   p: 17.2,
   s: 5.07,
-  d: 0
+  d: 1
 }, {
   category: "Pliegues",
   name: "Bíceps",
   unit: "mm",
   p: 8,
   s: 2,
-  d: 0
+  d: 1
 }, {
   category: "Pliegues",
   name: "Cresta ilíaca",
   unit: "mm",
   p: 22.4,
   s: 6.8,
-  d: 0
+  d: 1
 }, {
   category: "Pliegues",
   name: "Supraespinal",
   unit: "mm",
   p: 15.4,
   s: 4.47,
-  d: 0
+  d: 1
 }, {
   category: "Pliegues",
   name: "Abdominal",
   unit: "mm",
   p: 25.4,
   s: 7.78,
-  d: 0
+  d: 1
 }, {
   category: "Pliegues",
   name: "Muslo medial (frontal)",
   unit: "mm",
   p: 27,
   s: 8.33,
-  d: 0
+  d: 1
 }, {
   category: "Pliegues",
   name: "Pantorrilla",
   unit: "mm",
   p: 16,
   s: 4.67,
-  d: 0
+  d: 1
 }, {
   category: "Perímetros corregidos",
   name: "Brazo relajado",

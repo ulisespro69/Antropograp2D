@@ -94,7 +94,7 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "revision": "b93c81be8c8b6ca12239f79dfdd0d2c9"
   }, {
     "url": "index.html",
-    "revision": "9ab8611d98f3443637927e2e6c6bf18f"
+    "revision": "cac61337eaa86b4265dca22bb9c269c6"
   }, {
     "url": "icon.svg",
     "revision": "a64e16fd6f80a2d167813c796b628c39"
@@ -111,10 +111,10 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/web-UcPgOte2.js",
+    "url": "assets/web-D3XXS2LN.js",
     "revision": null
   }, {
-    "url": "assets/web-DaxfklQX.js",
+    "url": "assets/web-CoZmFIEv.js",
     "revision": null
   }, {
     "url": "assets/purify.es-DnXlX6VJ.js",
@@ -192,16 +192,16 @@ define(['./workbox-f0c192c2'], (function (workbox) { 'use strict';
     "url": "assets/plus-jakarta-sans-latin-400-normal-BDKaGhyp.woff",
     "revision": null
   }, {
-    "url": "assets/index.es-CpwkKek1.js",
+    "url": "assets/index.es-wa24-2Rw.js",
     "revision": null
   }, {
-    "url": "assets/index-DoN29gO9.css",
+    "url": "assets/index-DOHUBFka.css",
     "revision": null
   }, {
-    "url": "assets/index-Brdln-AR.js",
+    "url": "assets/index-B-CvBVpJ.js",
     "revision": null
   }, {
-    "url": "assets/html2canvas-PzWdx3OA.js",
+    "url": "assets/html2canvas-WjELNnfw.js",
     "revision": null
   }, {
     "url": "assets/aistudio/user_silhouette_white.png",

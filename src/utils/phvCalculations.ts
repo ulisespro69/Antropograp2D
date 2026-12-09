@@ -22,7 +22,7 @@ export function computePhv(input: PhvInput): PhvResult {
     const b = new Date(input.birthDate);
     if (!isNaN(m.getTime()) && !isNaN(b.getTime())) {
       const diffMs = m.getTime() - b.getTime();
-      if (diffMs >= 0) age = Number((diffMs / 31556952e3).toFixed(2));
+      if (diffMs >= 0) age = Number((diffMs / 315576e5).toFixed(2));
     }
   }
   age = Math.max(age || 14, 1);

@@ -130,6 +130,8 @@ export interface SportProfile {
 }
 
 export type EthnicityType = 'caucasian' | 'african' | 'asian';
+export type SlaughterEthnicity = 'white' | 'black';
+export type SlaughterMaturationStage = 'auto' | 'prepuber' | 'puber' | 'pospuber';
 
 export interface SomatotypeResult {
   endo: number;

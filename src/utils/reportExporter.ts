@@ -19,7 +19,7 @@ import {
   ShadingType,
 } from 'docx';
 import { Capacitor } from '@capacitor/core';
-import { BodyDepths, BodyDimensions, IsakProfile, LandmarkId, Point2D } from '../types/anthropometry';
+import { BodyDepths, BodyDimensions, IsakProfile, LandmarkId, Point2D, SlaughterEthnicity, SlaughterMaturationStage } from '../types/anthropometry';
 import { computeBodyDimensions } from './geometry';
 import {
   buildAthleteSomatotypeDescription,
@@ -118,6 +118,8 @@ export interface ReportPayload {
   fourComponent: FourComponentCalcResult;
   selectedFatFormulaId: string;
   selectedFatFormula?: FatFormulaResult;
+  slaughterEthnicity?: SlaughterEthnicity;
+  slaughterMaturation?: SlaughterMaturationStage;
   sumThreeSkinfolds?: number;
   sumSixSkinfolds?: number;
   fatFormulas?: FatFormulaResult[];
@@ -797,42 +799,60 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     vpcRows.push(["Maturity Offset (PHV)", phvOffsetFormatted], ["Edad Estimada al VPC (APHV)", `${computedVpc.predictedPhvAge} años`], ["Talla Sentado / Long. Piernas", `${computedVpc.sittingHeight} cm / ${computedVpc.legLength} cm`], ["Diagnóstico Biológico", computedVpc.statusBadge], ["Interpretación Clínica", computedVpc.statusDescription]);
   }
   const safeText = (txt: string) => txt.replace(/Σ\s*/g, "Suma ").replace(/\u2212/g, "-").replace(/≥/g, ">=").replace(/≤/g, "<=");
-  const effectiveSelectedFat = computeFatFormulas(p).find(f => f.id === selectedFatFormulaId);
+  const isSlaughterMode = selectedFatFormulaId === "slaughter";
+  const effectiveSelectedFat = computeFatFormulas(p, data.slaughterEthnicity || "white", data.slaughterMaturation || "auto").find(f => f.id === selectedFatFormulaId);
   const useCustomFat = selectedFatFormulaId !== "faulkner" && Boolean(effectiveSelectedFat?.isAvailable && effectiveSelectedFat?.applicable);
   const customFatPercent = useCustomFat ? effectiveSelectedFat?.fatPercent : void 0;
   const customMethodName = useCustomFat && effectiveSelectedFat ? `${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType})` : void 0;
-  const leeActivated = !isRestricted && Boolean(data.fourComponent.useLeeFormula);
-  const profileFor4C = isRestricted && data.isakProfile.biestyloid > 0 ? { ...p, biestyloid: data.isakProfile.biestyloid } : p;
-  const effectiveFourComponent = computeFourComponent(profileFor4C, customFatPercent, customMethodName, leeActivated, data.fourComponent.leeResult?.ethnicity || "caucasian");
+  const leeActivated = !isRestricted && !isSlaughterMode && Boolean(data.fourComponent.useLeeFormula);
+  const profileFor4C = isRestricted ? {
+    ...p,
+    biestyloid: data.isakProfile.biestyloid > 0 ? data.isakProfile.biestyloid : p.biestyloid,
+    thighMidGirth: isSlaughterMode && data.isakProfile.thighMidGirth > 0 ? data.isakProfile.thighMidGirth : p.thighMidGirth
+  } : p;
+  const effectiveFourComponent = computeFourComponent(profileFor4C, customFatPercent, customMethodName, leeActivated, data.fourComponent.leeResult?.ethnicity || "caucasian", void 0, isSlaughterMode);
   const hasFaulknerData = p.bodyMass > 0 && p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.abdominal > 0;
-  const hasFatData = p.bodyMass > 0 && (useCustomFat || hasFaulknerData) && effectiveFourComponent.fatMassKg > 0;
+  const hasFatData = profileFor4C.bodyMass > 0 && (isSlaughterMode ? useCustomFat : (useCustomFat || hasFaulknerData)) && effectiveFourComponent.fatMassKg > 0;
   const hasBoneData = profileFor4C.bodyMass > 0 && profileFor4C.stature > 0 && profileFor4C.femoral > 0 && profileFor4C.biestyloid > 0 && effectiveFourComponent.boneMassKg > 0;
   const leeAvailable = Boolean(leeActivated && effectiveFourComponent.leeResult?.isAvailable);
-  const hasMuscle4C = leeAvailable || hasFatData && hasBoneData && p.bodyMass > 0;
-  const hasResidual4C = p.bodyMass > 0 && (hasFatData || hasBoneData);
+  const poortmansAvailable = Boolean(isSlaughterMode && effectiveFourComponent.poortmansResult?.isAvailable && effectiveFourComponent.muscleMassKg > 0);
+  const hasMuscle4C = isSlaughterMode ? poortmansAvailable : (leeAvailable || hasFatData && hasBoneData && p.bodyMass > 0);
+  const hasResidual4C = isSlaughterMode ? (hasFatData && poortmansAvailable && hasBoneData && p.bodyMass > 0) : (p.bodyMass > 0 && (hasFatData || hasBoneData));
   let selectedFatLabel = "Faulkner (Suma 4)";
   if (useCustomFat && effectiveSelectedFat) {
-    const densText = effectiveSelectedFat.bodyDensity ? ` · D = ${effectiveSelectedFat.bodyDensity}` : "";
-    selectedFatLabel = safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType}${densText})`);
-  } else if (selectedFatFormulaId && selectedFatFormulaId !== "faulkner" && effectiveSelectedFat) selectedFatLabel = safeText(`${effectiveSelectedFat.name} (respaldo Faulkner Suma 4)`);
+    if (isSlaughterMode && effectiveSelectedFat.slaughterMeta) {
+      const sMeta = effectiveSelectedFat.slaughterMeta;
+      const tannerTxt = sMeta.intercept !== void 0 ? ` · ${sMeta.stageLabel} (${sMeta.tannerLabel}, I=${sMeta.intercept})` : "";
+      selectedFatLabel = safeText(`Slaughter et al. (1988) (${effectiveSelectedFat.equationType}${tannerTxt})`);
+    } else {
+      const densText = effectiveSelectedFat.bodyDensity ? ` · D = ${effectiveSelectedFat.bodyDensity}` : "";
+      selectedFatLabel = safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType}${densText})`);
+    }
+  } else if (selectedFatFormulaId && selectedFatFormulaId !== "faulkner" && effectiveSelectedFat) {
+    selectedFatLabel = isSlaughterMode ? safeText(`${effectiveSelectedFat.name} (pendiente Tríceps/Subescapular)`) : safeText(`${effectiveSelectedFat.name} (respaldo Faulkner Suma 4)`);
+  }
   const ethnicityLabels: Record<string, string> = {
     caucasian: "Caucásico (0)",
     african: "Afrodescendiente (+1)",
     asian: "Asiático (-1.2)"
   };
-  const muscleMethodLabel = leeAvailable && effectiveFourComponent.leeResult
-    ? `Fórmula de Lee (2000) · Etnia: ${ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity}`
-    : "Sustracción 4C (100% - Grasa - Ósea - Residual)";
+  const muscleMethodLabel = isSlaughterMode
+    ? "Poortmans et al. (2005)"
+    : leeAvailable && effectiveFourComponent.leeResult
+      ? `Fórmula de Lee (2000) · Etnia: ${ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity}`
+      : "Sustracción 4C (100% - Grasa - Ósea - Residual)";
+  const boneMethodLabel = isSlaughterMode ? "Von Döbeln (modificada por Rocha, 1975)" : "Ecuación de Rocha";
+  const residualMethodLabel = isSlaughterMode ? "Por Diferencia (Peso - Grasa - Muscular - Ósea)" : `Constante de Würch (${p.sex === "F" ? "21%" : "24%"})`;
   const bodyMassVal = Number(p.bodyMass || 0);
   const ffmKg = Math.max(0, Number((bodyMassVal - (effectiveFourComponent.fatMassKg || 0)).toFixed(2)));
   const ffmPercent = bodyMassVal > 0 ? Number((ffmKg / bodyMassVal * 100).toFixed(1)) : 0;
   const comp4CRows: string[][] = [];
   if (hasFatData) comp4CRows.push(["Masa Grasa", `${effectiveFourComponent.fatMassKg} kg`, `${effectiveFourComponent.fatMassPercent}%`, selectedFatLabel]);
   if (hasMuscle4C) comp4CRows.push(["Masa Muscular", `${effectiveFourComponent.muscleMassKg} kg`, `${effectiveFourComponent.muscleMassPercent}%`, muscleMethodLabel]);
-  if (hasBoneData) comp4CRows.push(["Masa Ósea", `${effectiveFourComponent.boneMassKg} kg`, `${effectiveFourComponent.boneMassPercent}%`, "Ecuación de Rocha"]);
-  if (hasResidual4C) comp4CRows.push(["Masa Residual", `${effectiveFourComponent.residualMassKg} kg`, `${effectiveFourComponent.residualMassPercent}%`, `Constante de Würch (${p.sex === "F" ? "21%" : "24%"})`]);
+  if (hasBoneData) comp4CRows.push(["Masa Ósea", `${effectiveFourComponent.boneMassKg} kg`, `${effectiveFourComponent.boneMassPercent}%`, boneMethodLabel]);
+  if (hasResidual4C) comp4CRows.push(["Masa Residual", `${effectiveFourComponent.residualMassKg} kg`, `${effectiveFourComponent.residualMassPercent}%`, residualMethodLabel]);
   if (hasFatData) comp4CRows.push(["Masa Libre de Grasa (MLG)", `${ffmKg} kg`, `${ffmPercent}%`, "Masa Corporal - Masa Grasa"]);
-  const leeDetailRows: string[][] = leeAvailable && effectiveFourComponent.leeResult ? [["Estado Lee (2000)", "Activa y calculada"], ["Etnia / Raza aplicada", ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity], ["Perímetros Corregidos (CAG / CTG / CCG)", `Brazo: ${effectiveFourComponent.leeResult.cag} cm · Muslo: ${effectiveFourComponent.leeResult.ctg} cm · Pantorrilla: ${effectiveFourComponent.leeResult.ccg} cm`], ["Masa Muscular Esquelética (MME)", `${effectiveFourComponent.leeResult.muscleMassKg} kg (${effectiveFourComponent.leeResult.muscleMassPercent}% del peso total)`]] : [];
+  const leeDetailRows: string[][] = !isSlaughterMode && leeAvailable && effectiveFourComponent.leeResult ? [["Estado Lee (2000)", "Activa y calculada"], ["Etnia / Raza aplicada", ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity], ["Perímetros Corregidos (CAG / CTG / CCG)", `Brazo: ${effectiveFourComponent.leeResult.cag} cm · Muslo: ${effectiveFourComponent.leeResult.ctg} cm · Pantorrilla: ${effectiveFourComponent.leeResult.ccg} cm`], ["Masa Muscular Esquelética (MME)", `${effectiveFourComponent.leeResult.muscleMassKg} kg (${effectiveFourComponent.leeResult.muscleMassPercent}% del peso total)`]] : [];
   const formatZ = (z?: number) => z === void 0 ? "—" : `${z > 0 ? "+" : ""}${z}`;
   const effectiveFiveComponent = computeFiveComponent(p);
   const hasComp5C = !isRestricted && p.bodyMass > 0 && p.stature > 0 && Boolean(effectiveFiveComponent.isComplete);

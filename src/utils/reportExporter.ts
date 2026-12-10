@@ -38,6 +38,7 @@ import {
 import { ExtendedSportProfile } from './mexicoSportsData';
 import { computePhv, PhvResult } from './phvCalculations';
 import { saveOrShareBlob } from './nativeFileExport';
+import { computeSportRanking, ProportionalityIndexId, SportRankingSummary } from './sportRanking';
 import { UserEvaluationRecord } from './userFoldersStorage';
 
 export function buildReportFilename(
@@ -125,6 +126,7 @@ export interface ReportPayload {
   fatFormulas?: FatFormulaResult[];
   fiveComponent: FiveComponentCalcResult;
   proportionalities: ProportionalityReportItem[];
+  sportRanking?: SportRankingSummary;
   somatotype: SomatotypeCalcResult;
   selectedSport?: ExtendedSportProfile;
   trialProfileMode?: 'restricted' | 'complete';
@@ -402,29 +404,267 @@ export function renderSomatochartToPng(
   somatotype: SomatotypeCalcResult,
   selectedSport?: ExtendedSportProfile,
 ): PngRenderResult {
-  const width = 870;
-  const height = 705;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return {
-    dataUrl: "data:image/png;base64,",
-    bytes: new Uint8Array(),
-    width,
-    height
-  };
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, width, height);
-  ctx.save();
-  ctx.translate(-65, -175);
   const centerX = 500;
   const centerY = 607.5;
   const scaleX = 50.588235;
   const scaleY = 30.714286;
+
+  const athX = somatotype?.x ?? 0;
+  const athY = somatotype?.y ?? 0;
+  const athScreenX = centerX + athX * scaleX;
+  const athScreenY = centerY - athY * scaleY;
+  const hasValidCoords =
+    typeof somatotype?.x === "number" &&
+    typeof somatotype?.y === "number" &&
+    !isNaN(somatotype.x) &&
+    !isNaN(somatotype.y);
+
+  const hasSportTarget =
+    Boolean(selectedSport) &&
+    typeof selectedSport?.targetEndo === "number" &&
+    typeof selectedSport?.targetMeso === "number" &&
+    typeof selectedSport?.targetEcto === "number";
+  const sportX = hasSportTarget
+    ? Number((selectedSport!.targetEcto - selectedSport!.targetEndo).toFixed(2))
+    : 0;
+  const sportY = hasSportTarget
+    ? Number((2 * selectedSport!.targetMeso - (selectedSport!.targetEndo + selectedSport!.targetEcto)).toFixed(2))
+    : 0;
+  const sportScreenX = centerX + sportX * scaleX;
+  const sportScreenY = centerY - sportY * scaleY;
+
+  const somatotypeDistance =
+    hasValidCoords && hasSportTarget
+      ? Math.sqrt(Math.pow(athX - sportX, 2) + Math.pow(athY - sportY, 2)).toFixed(2)
+      : null;
+
+  const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
+
+  const athLabel = `Atleta (${athX > 0 ? "+" : ""}${athX.toFixed(1)}, ${athY > 0 ? "+" : ""}${athY.toFixed(1)})`;
+  const athRectW = Math.max(158, athLabel.length * 8.6 + 24);
+  const athRectH = 32;
+  const athHalfW = athRectW / 2;
+  const athHalfH = athRectH / 2;
+
+  const rawSportName = selectedSport ? formatTargetSportDisplayName(selectedSport) || "Objetivo" : "Objetivo";
+  const sportLabel = rawSportName.length > 38 ? `${rawSportName.slice(0, 36)}…` : rawSportName;
+  const sportFontSize = sportLabel.length > 32 ? 11.5 : sportLabel.length > 22 ? 12.5 : 14;
+  const sportRectW = Math.max(138, Math.min(360, sportLabel.length * (sportFontSize * 0.58) + 30));
+  const sportRectH = 30;
+  const sportHalfW = sportRectW / 2;
+  const sportHalfH = sportRectH / 2;
+
+  let vbMinX = 65;
+  let vbMaxX = 935;
+  let vbMinY = 175;
+  let vbMaxY = 880;
+
+  if (hasValidCoords) {
+    vbMinX = Math.min(vbMinX, athScreenX - (athHalfW + 36));
+    vbMaxX = Math.max(vbMaxX, athScreenX + (athHalfW + 36));
+    vbMinY = Math.min(vbMinY, athScreenY - 95);
+    vbMaxY = Math.max(vbMaxY, athScreenY + 95);
+  }
+  if (hasSportTarget) {
+    vbMinX = Math.min(vbMinX, sportScreenX - (sportHalfW + 36));
+    vbMaxX = Math.max(vbMaxX, sportScreenX + (sportHalfW + 36));
+    vbMinY = Math.min(vbMinY, sportScreenY - 95);
+    vbMaxY = Math.max(vbMaxY, sportScreenY + 95);
+  }
+
+  const initialW = vbMaxX - vbMinX;
+  const zoomScale = clamp(initialW / 870, 0.58, 1.35);
+  const badgeScale = clamp(initialW / 870, 0.85, 1.18);
+
+  const boxesOverlap = (
+    ax: number,
+    ay: number,
+    ahw: number,
+    ahh: number,
+    bx: number,
+    by: number,
+    bhw: number,
+    bhh: number
+  ) => Math.abs(ax - bx) < ahw + bhw && Math.abs(ay - by) < ahh + bhh;
+
+  interface ObstacleBox {
+    x: number;
+    y: number;
+    hw: number;
+    hh: number;
+    weight: number;
+  }
+
+  const pointObstacles: ObstacleBox[] = [];
+  if (hasValidCoords) {
+    pointObstacles.push({ x: athScreenX, y: athScreenY, hw: 30 * zoomScale, hh: 30 * zoomScale, weight: 10000 });
+  }
+  if (hasSportTarget) {
+    pointObstacles.push({ x: sportScreenX, y: sportScreenY, hw: 26 * zoomScale, hh: 26 * zoomScale, weight: 10000 });
+  }
+
+  const softRefObstacles: ObstacleBox[] = [
+    { x: centerX - 24, y: centerY + 12, hw: 34 * zoomScale, hh: 18 * zoomScale, weight: 220 },
+    { x: 500, y: 210, hw: 95, hh: 18, weight: 300 },
+    { x: 160, y: 826, hw: 95, hh: 22, weight: 300 },
+    { x: 840, y: 826, hw: 95, hh: 22, weight: 300 },
+  ];
+
+  const pickBestBadgePosition = (
+    anchorX: number,
+    anchorY: number,
+    hw: number,
+    hh: number,
+    preferSideY: number,
+    preferSideX: number,
+    extraObstacles: ObstacleBox[]
+  ): { x: number; y: number } => {
+    const scaledHw = hw * badgeScale;
+    const scaledHh = hh * badgeScale;
+    const padX = scaledHw + 10;
+    const padY = scaledHh + 10;
+    const minOffY = (hh + 30) * badgeScale + 12;
+    const minOffX = (hw + 26) * badgeScale + 12;
+
+    const dirs: Array<[number, number]> = [
+      [0, preferSideY],
+      [0, -preferSideY],
+      [preferSideX, preferSideY * 0.85],
+      [-preferSideX, preferSideY * 0.85],
+      [preferSideX, -preferSideY * 0.85],
+      [-preferSideX, -preferSideY * 0.85],
+      [preferSideX, 0],
+      [-preferSideX, 0],
+    ];
+
+    const candidates: Array<{ x: number; y: number; distRank: number }> = [];
+    for (let ring = 0; ring < 3; ring++) {
+      const mult = 1 + ring * 0.42;
+      dirs.forEach(([dxDir, dyDir], idx) => {
+        candidates.push({
+          x: anchorX + dxDir * minOffX * mult,
+          y: anchorY + dyDir * minOffY * mult,
+          distRank: ring * 10 + idx,
+        });
+      });
+    }
+
+    let best = candidates[0];
+    let bestCost = Infinity;
+    const allObs = [...pointObstacles, ...extraObstacles, ...softRefObstacles];
+
+    for (const cand of candidates) {
+      let cost = cand.distRank * 3;
+      if (cand.x < vbMinX + padX || cand.x > vbMaxX - padX || cand.y < vbMinY + padY || cand.y > vbMaxY - padY) {
+        cost += 600;
+      }
+      if (Math.abs(cand.x - centerX) < scaledHw + 14) cost += 90;
+      if (Math.abs(cand.y - centerY) < scaledHh + 14) cost += 90;
+      for (const obs of allObs) {
+        if (boxesOverlap(cand.x, cand.y, scaledHw + 6, scaledHh + 6, obs.x, obs.y, obs.hw, obs.hh)) {
+          cost += obs.weight;
+        }
+      }
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = cand;
+      }
+    }
+
+    return { x: best.x, y: best.y };
+  };
+
+  const dxBetween = athScreenX - sportScreenX;
+  const dyBetween = athScreenY - sportScreenY;
+  const preferAthY = hasSportTarget ? (dyBetween <= 0 ? -1 : 1) : athScreenY > vbMinY + 95 ? -1 : 1;
+  const preferAthX = hasSportTarget ? (dxBetween <= 0 ? -1 : 1) : athScreenX > centerX ? 1 : -1;
+
+  const athBadgePos = hasValidCoords
+    ? pickBestBadgePosition(athScreenX, athScreenY, athHalfW, athHalfH, preferAthY, preferAthX, [])
+    : { x: athScreenX, y: athScreenY - 56 };
+
+  const athBadgeObstacle: ObstacleBox[] = hasValidCoords
+    ? [{ x: athBadgePos.x, y: athBadgePos.y, hw: (athHalfW + 8) * badgeScale, hh: (athHalfH + 8) * badgeScale, weight: 10000 }]
+    : [];
+
+  const preferSportY = hasValidCoords ? -preferAthY : sportScreenY < vbMaxY - 95 ? 1 : -1;
+  const preferSportX = hasValidCoords ? -preferAthX : sportScreenX > centerX ? 1 : -1;
+
+  const sportBadgePos = hasSportTarget
+    ? pickBestBadgePosition(sportScreenX, sportScreenY, sportHalfW, sportHalfH, preferSportY, preferSportX, athBadgeObstacle)
+    : { x: sportScreenX, y: sportScreenY + 56 };
+
+  if (hasValidCoords) {
+    vbMinX = Math.min(vbMinX, athBadgePos.x - (athHalfW + 14) * badgeScale);
+    vbMaxX = Math.max(vbMaxX, athBadgePos.x + (athHalfW + 14) * badgeScale);
+    vbMinY = Math.min(vbMinY, athBadgePos.y - (athHalfH + 14) * badgeScale);
+    vbMaxY = Math.max(vbMaxY, athBadgePos.y + (athHalfH + 14) * badgeScale);
+  }
+  if (hasSportTarget) {
+    vbMinX = Math.min(vbMinX, sportBadgePos.x - (sportHalfW + 14) * badgeScale);
+    vbMaxX = Math.max(vbMaxX, sportBadgePos.x + (sportHalfW + 14) * badgeScale);
+    vbMinY = Math.min(vbMinY, sportBadgePos.y - (sportHalfH + 14) * badgeScale);
+    vbMaxY = Math.max(vbMaxY, sportBadgePos.y + (sportHalfH + 14) * badgeScale);
+  }
+
+  const vbW = Math.round(vbMaxX - vbMinX);
+  const vbH = Math.round(vbMaxY - vbMinY);
+  const dpr = 2;
+  const width = vbW * dpr;
+  const height = vbH * dpr;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return { dataUrl: "data:image/png;base64,", bytes: new Uint8Array(), width, height };
+  }
+
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, vbW, vbH);
+  ctx.save();
+  ctx.translate(-vbMinX, -vbMinY);
+
+  // Subtle dynamic grid reference lines matching SVG
+  const minCoordX = Math.ceil((vbMinX + 25 - centerX) / scaleX);
+  const maxCoordX = Math.floor((vbMaxX - 25 - centerX) / scaleX);
+  const xTicks: number[] = [];
+  for (let v = minCoordX; v <= maxCoordX; v++) {
+    if (v !== 0 && v % 2 === 0) xTicks.push(v);
+  }
+  const minCoordY = Math.ceil((centerY - (vbMaxY - 25)) / scaleY);
+  const maxCoordY = Math.floor((centerY - (vbMinY + 25)) / scaleY);
+  const yTicks: number[] = [];
+  for (let v = minCoordY; v <= maxCoordY; v++) {
+    if (v !== 0 && v % 2 === 0) yTicks.push(v);
+  }
+
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.7)";
+  ctx.lineWidth = 0.8 * zoomScale;
+  xTicks.forEach(val => {
+    const xPos = centerX + val * scaleX;
+    ctx.beginPath();
+    ctx.moveTo(xPos, vbMinY + 12);
+    ctx.lineTo(xPos, vbMaxY - 12);
+    ctx.stroke();
+  });
+  yTicks.forEach(val => {
+    const yPos = centerY - val * scaleY;
+    ctx.beginPath();
+    ctx.moveTo(vbMinX + 12, yPos);
+    ctx.lineTo(vbMaxX - 12, yPos);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  // Reuleaux triangle
   const grad = ctx.createRadialGradient(centerX, 582.5, 30, centerX, 582.5, 390);
   grad.addColorStop(0, "#ffffff");
-  grad.addColorStop(.75, "#f8fafc");
+  grad.addColorStop(0.75, "#f8fafc");
   grad.addColorStop(1, "#f1f5f9");
   ctx.beginPath();
   ctx.moveTo(500, 238.92857142857144);
@@ -437,6 +677,21 @@ export function renderSomatochartToPng(
   ctx.lineWidth = 3.5;
   ctx.strokeStyle = "#0f172a";
   ctx.stroke();
+
+  // Reference axis extensions
+  ctx.save();
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = "#94a3b8";
+  ctx.beginPath();
+  ctx.moveTo(Math.min(185, vbMinX + 15), centerY);
+  ctx.lineTo(Math.max(815, vbMaxX - 15), centerY);
+  ctx.moveTo(centerX, Math.min(238.9, vbMinY + 15));
+  ctx.lineTo(centerX, Math.max(821.8, vbMaxY - 15));
+  ctx.stroke();
+  ctx.restore();
+
+  // Main Somatotype axes
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = "#0f172a";
   ctx.beginPath();
@@ -447,6 +702,7 @@ export function renderSomatochartToPng(
   ctx.moveTo(centerX, centerY);
   ctx.lineTo(803.5, 791.8);
   ctx.stroke();
+
   ctx.save();
   ctx.setLineDash([6, 5]);
   ctx.lineWidth = 1.8;
@@ -460,39 +716,44 @@ export function renderSomatochartToPng(
   ctx.lineTo(262, 475);
   ctx.stroke();
   ctx.restore();
+
+  // Dynamic ticks
   ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.5 * zoomScale;
   ctx.fillStyle = "#1e293b";
-  ctx.font = "bold 12px sans-serif";
+  ctx.font = `700 ${Number((12 * zoomScale).toFixed(1))}px sans-serif`;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  [-6, -4, -2, 2, 4, 6, 8, 10].forEach(val => {
+  yTicks.forEach(val => {
     const yPos = centerY - val * scaleY;
     ctx.beginPath();
-    ctx.moveTo(493, yPos);
-    ctx.lineTo(507, yPos);
+    ctx.moveTo(centerX - 7 * zoomScale, yPos);
+    ctx.lineTo(centerX + 7 * zoomScale, yPos);
     ctx.stroke();
-    ctx.fillText(val > 0 ? `+${val}` : String(val), 511, yPos);
+    ctx.fillText(val > 0 ? `+${val}` : String(val), centerX + 11 * zoomScale, yPos);
   });
+
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  [-6, -4, -2, 2, 4, 6].forEach(val => {
+  xTicks.forEach(val => {
     const xPos = centerX + val * scaleX;
     ctx.beginPath();
-    ctx.moveTo(xPos, 600.5);
-    ctx.lineTo(xPos, 614.5);
+    ctx.moveTo(xPos, centerY - 7 * zoomScale);
+    ctx.lineTo(xPos, centerY + 7 * zoomScale);
     ctx.stroke();
-    ctx.fillText(val > 0 ? `+${val}` : String(val), xPos, 617.5);
+    ctx.fillText(val > 0 ? `+${val}` : String(val), xPos, centerY + 11 * zoomScale);
   });
+
   ctx.beginPath();
-  ctx.arc(centerX, centerY, 4, 0, Math.PI * 2);
+  ctx.arc(centerX, centerY, 4 * zoomScale, 0, Math.PI * 2);
   ctx.fillStyle = "#0f172a";
   ctx.fill();
   ctx.fillStyle = "#334155";
-  ctx.font = "bold 12.5px sans-serif";
+  ctx.font = `bold ${Number((12.5 * zoomScale).toFixed(1))}px sans-serif`;
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
-  ctx.fillText("(0, 0)", 490, 615.5);
+  ctx.fillText("(0, 0)", centerX - 10 * zoomScale, centerY + 8 * zoomScale);
+
   ctx.fillStyle = "#0f172a";
   ctx.font = "900 18px sans-serif";
   ctx.textAlign = "center";
@@ -500,127 +761,121 @@ export function renderSomatochartToPng(
   ctx.fillText("MESOMORFIA", 500, 210);
   ctx.save();
   ctx.translate(160, 826);
-  ctx.rotate(30 * Math.PI / 180);
+  ctx.rotate((30 * Math.PI) / 180);
   ctx.font = "900 16.5px sans-serif";
   ctx.fillText("ENDOMORFIA", 0, 0);
   ctx.restore();
   ctx.save();
   ctx.translate(840, 826);
-  ctx.rotate(-30 * Math.PI / 180);
+  ctx.rotate((-30 * Math.PI) / 180);
   ctx.font = "900 16.5px sans-serif";
   ctx.fillText("ECTOMORFIA", 0, 0);
   ctx.restore();
-  const athX = somatotype?.x ?? 0;
-  const athY = somatotype?.y ?? 0;
-  const athScreenX = centerX + athX * scaleX;
-  const athScreenY = centerY - athY * scaleY;
-  const hasValidCoords = typeof somatotype?.x === "number" && typeof somatotype?.y === "number" && !isNaN(somatotype.x) && !isNaN(somatotype.y);
-  const hasSportTarget = selectedSport && typeof selectedSport.targetEndo === "number" && typeof selectedSport.targetMeso === "number" && typeof selectedSport.targetEcto === "number";
-  const sportX = hasSportTarget ? Number((selectedSport.targetEcto - selectedSport.targetEndo).toFixed(2)) : 0;
-  const sportY = hasSportTarget ? Number((2 * selectedSport.targetMeso - (selectedSport.targetEndo + selectedSport.targetEcto)).toFixed(2)) : 0;
-  const sportScreenX = centerX + sportX * scaleX;
-  const sportScreenY = centerY - sportY * scaleY;
-  if (hasValidCoords && hasSportTarget) {
-    ctx.save();
-    ctx.setLineDash([7, 5]);
-    ctx.strokeStyle = "#2563eb";
-    ctx.lineWidth = 3;
+
+  // Target Sport marker & non-overlapping crisp badge
+  if (hasSportTarget) {
     ctx.beginPath();
-    ctx.moveTo(athScreenX, athScreenY);
-    ctx.lineTo(sportScreenX, sportScreenY);
-    ctx.stroke();
-    ctx.restore();
-    const dist = Math.sqrt(Math.pow(athX - sportX, 2) + Math.pow(athY - sportY, 2)).toFixed(2);
-    const midX = (athScreenX + sportScreenX) / 2;
-    const midY = (athScreenY + sportScreenY) / 2 - 14;
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#2563eb";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.roundRect(midX - 50, midY - 13, 100, 26, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#1d4ed8";
-    ctx.font = "bold 13.5px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(`d = ${dist}`, midX, midY);
-  }
-  if (hasSportTarget && selectedSport) {
-    ctx.beginPath();
-    ctx.arc(sportScreenX, sportScreenY, 22, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(37, 99, 235, 0.22)";
+    ctx.arc(sportScreenX, sportScreenY, 22 * zoomScale, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(37, 99, 235, 0.2)";
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(sportScreenX, sportScreenY, 11, 0, Math.PI * 2);
+    ctx.arc(sportScreenX, sportScreenY, 11 * zoomScale, 0, Math.PI * 2);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.8 * zoomScale;
     ctx.strokeStyle = "#2563eb";
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(sportScreenX, sportScreenY, 5, 0, Math.PI * 2);
+    ctx.arc(sportScreenX, sportScreenY, 5 * zoomScale, 0, Math.PI * 2);
     ctx.fillStyle = "#2563eb";
     ctx.fill();
-    const rawSportName = formatTargetSportDisplayName(selectedSport) || "Objetivo";
-    const labelName = rawSportName.length > 36 ? `${rawSportName.slice(0, 34)}…` : rawSportName;
-    const badgeFontSize = labelName.length > 26 ? 12 : labelName.length > 18 ? 13 : 14;
-    ctx.font = `bold ${badgeFontSize}px sans-serif`;
-    const boxW = Math.min(340, Math.max(120, ctx.measureText(labelName).width + 24));
-    const badgeX = Math.max(65 + boxW / 2 + 8, Math.min(935 - boxW / 2 - 8, sportScreenX));
+
+    const bx = Math.round(sportBadgePos.x - sportHalfW * badgeScale);
+    const by = Math.round(sportBadgePos.y - sportHalfH * badgeScale);
+    const bw = Math.round(sportRectW * badgeScale);
+    const bh = Math.round(sportRectH * badgeScale);
     ctx.fillStyle = "#1d4ed8";
     ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2 * badgeScale;
     ctx.beginPath();
-    ctx.roundRect(badgeX - boxW / 2, sportScreenY + 16, boxW, 28, 6);
+    ctx.roundRect(bx, by, bw, bh, Math.round(7 * badgeScale));
     ctx.fill();
     ctx.stroke();
+
     ctx.fillStyle = "#ffffff";
+    ctx.font = `700 ${Number((sportFontSize * badgeScale).toFixed(1))}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(labelName, badgeX, sportScreenY + 30);
+    ctx.fillText(sportLabel, Math.round(sportBadgePos.x), Math.round(sportBadgePos.y));
   }
+
+  // Athlete marker & non-overlapping crisp badge
   if (hasValidCoords) {
     ctx.beginPath();
-    ctx.arc(athScreenX, athScreenY, 26, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(220, 38, 38, 0.22)";
+    ctx.arc(athScreenX, athScreenY, 26 * zoomScale, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(220, 38, 38, 0.2)";
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(athScreenX, athScreenY, 12, 0, Math.PI * 2);
+    ctx.arc(athScreenX, athScreenY, 12.5 * zoomScale, 0, Math.PI * 2);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 4 * zoomScale;
     ctx.strokeStyle = "#dc2626";
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(athScreenX, athScreenY, 5.5, 0, Math.PI * 2);
+    ctx.arc(athScreenX, athScreenY, 5.5 * zoomScale, 0, Math.PI * 2);
     ctx.fillStyle = "#dc2626";
     ctx.fill();
-    const badgeY = athScreenY > 250 ? athScreenY - 30 : athScreenY + 34;
-    const label = `Atleta (${athX > 0 ? "+" : ""}${athX.toFixed(1)}, ${athY > 0 ? "+" : ""}${athY.toFixed(1)})`;
+
+    const bx = Math.round(athBadgePos.x - athHalfW * badgeScale);
+    const by = Math.round(athBadgePos.y - athHalfH * badgeScale);
+    const bw = Math.round(athRectW * badgeScale);
+    const bh = Math.round(athRectH * badgeScale);
     ctx.fillStyle = "#0f172a";
     ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 * badgeScale;
     ctx.beginPath();
-    ctx.roundRect(athScreenX - 76, badgeY - 16, 152, 32, 7);
+    ctx.roundRect(bx, by, bw, bh, Math.round(8 * badgeScale));
     ctx.fill();
     ctx.stroke();
+
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 15px sans-serif";
+    ctx.font = `700 ${Number((14.5 * badgeScale).toFixed(1))}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, athScreenX, badgeY);
+    ctx.fillText(athLabel, Math.round(athBadgePos.x), Math.round(athBadgePos.y));
   }
+
   ctx.restore();
+
+  // SDD corner badge in top-left (outside points, matching header chip)
+  if (somatotypeDistance) {
+    const sddText = `SDD d = ${somatotypeDistance}`;
+    ctx.font = "bold 12px monospace";
+    const chipW = Math.max(96, ctx.measureText(sddText).width + 20);
+    ctx.fillStyle = "#eef2ff";
+    ctx.strokeStyle = "#c7d2fe";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(14, 14, chipW, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#3730a3";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(sddText, 14 + chipW / 2, 26);
+  }
+
   ctx.strokeStyle = "#cbd5e1";
   ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, 868, 703);
+  ctx.strokeRect(1, 1, vbW - 2, vbH - 2);
+
   const dataUrl = canvas.toDataURL("image/png");
   return {
     dataUrl,
     bytes: dataUrlToUint8Array(dataUrl),
     width,
-    height
+    height,
   };
 }
 export const LEVEL_1_MEASURE_KEYS: (keyof IsakProfile)[] = ["bodyMass", "stature", "triceps", "subscapular", "biceps", "iliacCrest", "supraspinale", "abdominal", "frontThigh", "medialCalf", "armRelaxedGirth", "armFlexedGirth", "waistGirth", "hipGirth", "calfGirth", "humeral", "femoral"];
@@ -903,6 +1158,59 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       sportComparisonRows.push(["Deporte Objetivo", sportNameClean], ["Somatotipo Objetivo (Endo - Meso - Ecto)", `${selectedSport.targetEndo.toFixed(1)} - ${selectedSport.targetMeso.toFixed(1)} - ${selectedSport.targetEcto.toFixed(1)}`], ["Distancia de Dispersión Somatotípica (SDD)", `d = ${sdd}`], ["Rango Referencia % Grasa / IMO", `${selectedSport.targetFatMin}% – ${selectedSport.targetFatMax}%  |  IMO: ${selectedSport.targetImoMin} – ${selectedSport.targetImoMax}`]);
     }
   }
+  const effectiveSportRanking: SportRankingSummary | null = (() => {
+    if (isRestricted || !hasProportionalities) return null;
+    if (data.sportRanking && data.sportRanking.items.length > 0) return data.sportRanking;
+    const mapIndexMeta = (name: string): { id: ProportionalityIndexId; shortLabel: string; isPrincipal: boolean } | null => {
+      const lower = name.toLowerCase();
+      if (lower.includes("estatura")) return { id: "stature", shortLabel: "Estatura", isPrincipal: true };
+      if (lower.includes("córmico") || lower.includes("cormico")) return { id: "cormic", shortLabel: "Í. Córmico", isPrincipal: true };
+      if (lower.includes("envergadura")) return { id: "span", shortLabel: "Envergadura", isPrincipal: true };
+      if (lower.includes("crural")) return { id: "crural", shortLabel: "Í. Crural", isPrincipal: true };
+      if (lower.includes("braquial")) return { id: "brachial", shortLabel: "Í. Braquial", isPrincipal: true };
+      if (lower.includes("acromio")) return { id: "acromio", shortLabel: "Acromio-Ilíaco", isPrincipal: true };
+      if (lower.includes("l.r.e.s") || lower.includes("ext. superior")) return { id: "lres", shortLabel: "L.R.E.S", isPrincipal: false };
+      if (lower.includes("l.r.e.i") || lower.includes("ext. inferior")) return { id: "lrei", shortLabel: "L.R.E.I", isPrincipal: false };
+      if (lower.includes("irmi") || lower.includes("miembros inf")) return { id: "irmi", shortLabel: "IRMI", isPrincipal: false };
+      if (lower.includes("pie") || lower.includes("l.r.p")) return { id: "foot", shortLabel: "Long. Pie", isPrincipal: false };
+      return null;
+    };
+    const rankingInputs = data.proportionalities
+      .map(item => {
+        const meta = mapIndexMeta(item.indexName);
+        if (!meta) return null;
+        return {
+          id: meta.id,
+          label: item.indexName,
+          shortLabel: meta.shortLabel,
+          hasData: item.resultValue !== "Sin datos",
+          isPrincipal: meta.isPrincipal,
+          sports: item.sports,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    if (rankingInputs.length === 0) return null;
+    return computeSportRanking({
+      indices: rankingInputs,
+      somatotype: computedSomato || data.somatotype,
+      sex: p.sex === "F" ? "F" : "M",
+      bodyFatPercent: effectiveFourComponent.fatMassPercent || 0,
+      imo: effectiveFiveComponent.muscleToBoneRatio || 0,
+    });
+  })();
+  const top10SportRankingRows: string[][] = effectiveSportRanking
+    ? effectiveSportRanking.items.slice(0, 10).map(item => {
+        const rankStr = `#${item.rank}${item.isTiedRank ? " (Empate)" : ""}`;
+        const sportStr = `${item.canonicalName}${item.hasMexicanTag ? " (Mexicano)" : ""}`;
+        const propStr = `${item.proportionalityScore}% (${item.principalMatchedCount}/${item.principalActiveCount} princ. · ${item.matchCount}/${item.activeIndicesCount})`;
+        const somatoStr =
+          item.somatotypeScore !== null
+            ? `${item.somatotypeScore}% (d=${item.somatotypeRef?.sdd?.toFixed(2) ?? "—"})`
+            : "Sin ref.";
+        return [rankStr, sportStr, propStr, somatoStr];
+      })
+    : [];
+  const hasTop10Ranking = !isRestricted && top10SportRankingRows.length > 0;
   return {
     hasAnyData,
     isRestricted,
@@ -917,6 +1225,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     hasComp4C,
     hasComp5C,
     hasProportionalities,
+    hasTop10Ranking,
     hasSomatotype,
     todayStr,
     athleteNameLabel,
@@ -938,6 +1247,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     comp5CRows,
     comp5CIndicatorsRows,
     proportionalityRows,
+    top10SportRankingRows,
     somatotypeSummaryRows,
     somatotypeComponentRows,
     athleteDescription,
@@ -1455,6 +1765,49 @@ export async function exportAnthropometryPdf(
       }
     });
     y = getFinalY() + 6;
+    if (content.hasTop10Ranking && content.top10SportRankingRows.length > 0) {
+      y = ensureSpace(45, y);
+      doc.setFillColor(238, 242, 255);
+      doc.setDrawColor(199, 210, 254);
+      doc.roundedRect(margin, y, contentWidth, 7.5, 1.2, 1.2, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 27, 75);
+      doc.text("Top 10 — Ranking de Deportes Compatibles (70% Proporcionalidad · 15% Somatotipo · 15% Comp. Corporal)", margin + 3, y + 4.8);
+      y += 9.5;
+      autoTable(doc, {
+        startY: y,
+        margin: { left: margin, right: margin },
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          fontSize: 8.2,
+          cellPadding: 2.1,
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: 0.2,
+          valign: "middle",
+          overflow: "linebreak",
+        },
+        headStyles: {
+          fillColor: [67, 56, 202],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252],
+        },
+        head: [["Puesto", "Deporte", "Proporcionalidad", "Somatotipo"]],
+        body: content.top10SportRankingRows,
+        columnStyles: {
+          0: { halign: "center", fontStyle: "bold", cellWidth: 22 },
+          1: { fontStyle: "bold", cellWidth: 56 },
+          2: { cellWidth: 62 },
+          3: { cellWidth: 40 },
+        },
+      });
+      y = getFinalY() + 6;
+    }
   }
   if (content.hasSomatotype && somatoImg) {
     if (content.isRestricted) {
@@ -1599,13 +1952,14 @@ export async function exportAnthropometryPdf(
       y = getFinalY() + 4;
     }
     const somatoAspect = somatoImg.height / somatoImg.width;
-    let somatoW = content.isRestricted ? 132 : 122;
+    let somatoW = content.isRestricted ? 154 : 162;
     let somatoH = somatoW * somatoAspect;
-    const remainingForChart = pageHeight - bottomMargin - 9 - y;
-    if (remainingForChart >= 74 && somatoH > remainingForChart) {
-      somatoH = remainingForChart;
+    const maxChartH = pageHeight - topMargin - bottomMargin - 14;
+    if (somatoH > maxChartH) {
+      somatoH = maxChartH;
       somatoW = somatoH / somatoAspect;
-    } else if (remainingForChart < 74) y = ensureSpace(somatoH + 4, y);
+    }
+    y = ensureSpace(somatoH + 4, y);
     doc.addImage(somatoImg.dataUrl, "PNG", margin + (contentWidth - somatoW) / 2, y, somatoW, somatoH);
   }
   const totalPages = doc.getNumberOfPages();
@@ -2282,6 +2636,14 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     zebra: true,
     fontSize: 15
   }) : null;
+  const top10RankingTable = content.hasTop10Ranking && content.top10SportRankingRows.length > 0 ? buildStyledTable(["Puesto", "Deporte", "Proporcionalidad", "Somatotipo"], content.top10SportRankingRows, {
+    headFill: "4338CA",
+    colWidthsPct: [12, 32, 34, 22],
+    colAligns: [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.LEFT],
+    firstColBold: true,
+    zebra: true,
+    fontSize: 15.5
+  }) : null;
   const somatoSummaryTable = content.hasSomatotype ? buildStyledTable(["Parámetro Somatotípico", "Valor"], content.somatotypeSummaryRows, {
     headFill: "0369A1",
     colWidthsPct: [36, 64],
@@ -2353,7 +2715,7 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     fontSize: 16,
     cellMarginV: content.isRestricted ? 28 : void 0
   }) : null;
-  const somatoDocW = content.isRestricted ? 440 : 400;
+  const somatoDocW = content.isRestricted ? 480 : 480;
   const somatoDocH = somatoImg ? Math.round(somatoImg.height / somatoImg.width * somatoDocW) : 0;
   const pageBreakParagraph = () => new Paragraph({
     pageBreakBefore: true,
@@ -2394,6 +2756,24 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
       children.push(spacer(120));
     }
     children.push(makeSectionHeader("5. PROPORCIONALIDADES (RESULTADOS Y DEPORTES RECOMENDADOS)"), spacer(50, true), propTable);
+    if (top10RankingTable) {
+      children.push(
+        spacer(90),
+        new Paragraph({
+          spacing: { before: 40, after: 40 },
+          children: [
+            new TextRun({
+              text: "Top 10 — Ranking de Deportes Compatibles (70% Proporcionalidad · 15% Somatotipo · 15% Comp. Corporal)",
+              bold: true,
+              size: 18,
+              color: "312E81",
+              font: "Calibri",
+            }),
+          ],
+        }),
+        top10RankingTable
+      );
+    }
   }
   if (content.hasSomatotype && somatoSummaryTable && descriptionBox && somatoImg) {
     if (content.isRestricted && (monthlyTable || comp4CTable)) {

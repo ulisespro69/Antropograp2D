@@ -2204,6 +2204,7 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
       fatFormulas,
       fiveComponent,
       proportionalities,
+      sportRanking,
       somatotype,
       selectedSport,
       trialProfileMode

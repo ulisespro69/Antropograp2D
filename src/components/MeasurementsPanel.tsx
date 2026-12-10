@@ -21,6 +21,7 @@ import {
   Search,
   SlidersVertical,
   Trash2,
+  Trophy,
   Upload,
 } from 'lucide-react';
 import {
@@ -59,6 +60,7 @@ import {
   exportAnthropometryPdf,
   ReportPayload,
 } from '../utils/reportExporter';
+import { computeSportRanking } from '../utils/sportRanking';
 import {
   buildUserJsonObject,
   CustomSportSnapshot,
@@ -1563,6 +1565,8 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
   const [selectedAcromioTab, setSelectedAcromioTab] = useState<string | null>(null);
   const [selectedSpanTab, setSelectedSpanTab] = useState<string | null>(null);
   const [selectedFootTab, setSelectedFootTab] = useState<string | null>(null);
+  const [showAllRankedSports, setShowAllRankedSports] = useState(false);
+  const [expandedRankedSport, setExpandedRankedSport] = useState<string | null>(null);
   const handleToggleBenchSitting = () => {
     const bench = isakProfile.benchHeight || 0;
     if (bench <= 0) return;
@@ -1780,6 +1784,97 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
       iam
     };
   }, [isakProfile, fiveComponent]);
+  const sportRanking = useMemo(() => {
+    const isFemale = isakProfile.sex === "F";
+    return computeSportRanking({
+      indices: [
+        {
+          id: "stature",
+          label: "Clasificación por Estatura",
+          shortLabel: "Estatura",
+          hasData: Boolean(proportionalityIndices.statureCategory),
+          isPrincipal: true,
+          sports: (proportionalityIndices.statureCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
+        },
+        {
+          id: "cormic",
+          label: "Índice Córmico",
+          shortLabel: "Í. Córmico",
+          hasData: Boolean(proportionalityIndices.cormicCategory),
+          isPrincipal: true,
+          sports: (proportionalityIndices.cormicCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+        },
+        {
+          id: "lres",
+          label: "Long. Relativa Ext. Superior (L.R.E.S)",
+          shortLabel: "L.R.E.S",
+          hasData: Boolean(proportionalityIndices.lresCategory),
+          isPrincipal: false,
+          sports: (proportionalityIndices.lresCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+        },
+        {
+          id: "brachial",
+          label: "Índice Braquial (I.B)",
+          shortLabel: "Í. Braquial",
+          hasData: Boolean(proportionalityIndices.brachialCategory),
+          isPrincipal: true,
+          sports: (proportionalityIndices.brachialCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+        },
+        {
+          id: "lrei",
+          label: "Long. Relativa Ext. Inferior (L.R.E.I)",
+          shortLabel: "L.R.E.I",
+          hasData: Boolean(proportionalityIndices.lreiCategory),
+          isPrincipal: false,
+          sports: (proportionalityIndices.lreiCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+        },
+        {
+          id: "irmi",
+          label: "Índice Relativo Miembros Inf. (IRMI)",
+          shortLabel: "IRMI",
+          hasData: Boolean(proportionalityIndices.irmiCategory),
+          isPrincipal: false,
+          sports: (proportionalityIndices.irmiCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+        },
+        {
+          id: "crural",
+          label: "Índice Crural (I.C)",
+          shortLabel: "Í. Crural",
+          hasData: Boolean(proportionalityIndices.cruralCategory),
+          isPrincipal: true,
+          sports: (proportionalityIndices.cruralCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
+        },
+        {
+          id: "acromio",
+          label: "Índice Acromio-Ilíaco",
+          shortLabel: "Acromio-Ilíaco",
+          hasData: Boolean(proportionalityIndices.acromioCategory),
+          isPrincipal: true,
+          sports: (proportionalityIndices.acromioCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
+        },
+        {
+          id: "span",
+          label: "Envergadura Relativa",
+          shortLabel: "Envergadura",
+          hasData: Boolean(proportionalityIndices.spanCategory),
+          isPrincipal: true,
+          sports: (proportionalityIndices.spanCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
+        },
+        {
+          id: "foot",
+          label: "Longitud Relativa de Pie",
+          shortLabel: "Long. Pie",
+          hasData: Boolean(proportionalityIndices.footCategory),
+          isPrincipal: false,
+          sports: (proportionalityIndices.footCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
+        },
+      ],
+      somatotype,
+      sex: isFemale ? "F" : "M",
+      bodyFatPercent: fourComponent.fatMassPercent || 0,
+      imo: fiveComponent.muscleToBoneRatio || 0,
+    });
+  }, [isakProfile.sex, proportionalityIndices, somatotype, fourComponent.fatMassPercent, fiveComponent.muscleToBoneRatio]);
   const phantomCalculatedList = useMemo(() => {
     const H = isakProfile.stature || 0;
     const PHANTOM_H = 170.18;
@@ -2437,6 +2532,24 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                           return <span className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-orange-50 text-orange-900 border-orange-200/90 hover:bg-orange-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}><span className="break-words">{sport.name}</span><span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold border leading-none shrink-0 ${sexTagClass}`}>{sexLabel}</span></span>;
                         })}</div> : <p className="text-[11px] text-slate-500 italic">No hay deportes clasificados para mujer en esta categoría (los deportes sin especificación de sexo se muestran solo en hombres).</p>}</div></div>;
                 })()}</div>;
+            })()}{(() => {
+              const sourceItems = sportRanking.items;
+              const visibleItems = showAllRankedSports ? sourceItems : sourceItems.slice(0, 10);
+              const sexLabelText = isakProfile.sex === "F" ? "Mujeres / Ambos" : "Hombres / Ambos";
+              return <div className="p-4 bg-white border-2 border-indigo-400 rounded-xl shadow-xs space-y-3.5 transition-all hover:shadow-md"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100"><div className="flex items-center gap-2.5"><div className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center shrink-0"><Trophy className="w-5 h-5 text-indigo-600" /></div><div><h4 className="text-sm font-bold text-slate-900 leading-tight">Ranking de Deportes Compatibles</h4><span className="text-[10.5px] text-slate-500">Proporcionalidad Corporal · Somatotipo · Composición Corporal ({sexLabelText})</span></div></div><div className="flex flex-wrap items-center gap-1.5 sm:justify-end"><span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 border border-indigo-200 text-[10.5px] font-mono font-bold">{sportRanking.principalActiveCount}/6 principales · {sportRanking.activeIndicesCount}/{sportRanking.totalIndicesCount} índices</span>{sourceItems.length > 0 && <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10.5px] font-mono font-semibold">{sourceItems.length}{" deportes"}</span>}</div></div><div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200 text-[11px] font-semibold"><button type="button" className="flex-1 py-1.5 px-2.5 rounded-md bg-white text-indigo-950 shadow-2xs border border-indigo-200 font-bold text-center">Ranking Global (3 Pilares)</button></div><div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/80 text-[10.5px] text-slate-600 space-y-2"><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5"><div className="bg-white p-2 rounded border border-purple-200/80"><div className="flex items-center justify-between gap-1 mb-0.5"><span className="font-bold text-purple-900">1. Proporcionalidad</span></div><p className="leading-snug"><strong className="text-slate-800">6 Principales (×2 pts):</strong> Estatura, Córmico, Envergadura, Crural, Braquial y Acromio-Ilíaco. Complementarios (×1 pt).</p></div><div className="bg-white p-2 rounded border border-indigo-200/80"><div className="flex items-center justify-between gap-1 mb-0.5"><span className="font-bold text-indigo-900">2. Somatotipo</span></div><p className="leading-snug">Cercanía en la somatocarta (<span className="font-mono">SDD d</span>) frente al perfil ideal del deporte.</p></div><div className="bg-white p-2 rounded border border-emerald-200/80"><div className="flex items-center justify-between gap-1 mb-0.5"><span className="font-bold text-emerald-900">3. Comp. Corporal</span></div><p className="leading-snug">Ajuste al rango objetivo de <strong className="text-slate-800">% Grasa</strong> y <strong className="text-slate-800">Músculo/Hueso (IMO)</strong>.</p></div></div>{sportRanking.missingPrincipalLabels.length > 0 && <p className="text-amber-800 font-medium pt-0.5">{"Índices principales pendientes ("}{sportRanking.missingPrincipalLabels.length}{"): "}{sportRanking.missingPrincipalLabels.join(", ")}.</p>}</div>{sportRanking.activeIndicesCount === 0 ? <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2"><Info className="w-4 h-4 shrink-0 text-amber-600" /><span>Ingresa las medidas en la pestaña <strong>Medidas</strong> para calcular los índices de proporcionalidad y generar el ranking deportivo.</span></div> : visibleItems.length === 0 ? <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-xs">No se encontraron deportes coincidentes para los índices actuales.</div> : <div className="space-y-2">{visibleItems.map(item => {
+                const isExpanded = expandedRankedSport === item.canonicalName;
+                const displayRank = item.rank;
+                const isTied = item.isTiedRank;
+                const mainScore = item.globalScore;
+                const isTopRank = displayRank <= 3;
+                const cardBorderClass = displayRank === 1 ? "border-amber-300 bg-amber-50/40" : displayRank <= 3 ? "border-indigo-200 bg-indigo-50/25" : "border-slate-200 bg-white";
+                const barClass = displayRank === 1 ? "bg-amber-500" : isTopRank ? "bg-indigo-500" : "bg-teal-500";
+                const principalMatches = item.matchedIndices.filter(m => m.isPrincipal);
+                const complementMatches = item.matchedIndices.filter(m => !m.isPrincipal);
+                const principalMissing = item.missingIndices.filter(m => m.isPrincipal);
+                const complementMissing = item.missingIndices.filter(m => !m.isPrincipal);
+                return <div className={`p-3 rounded-lg border transition-colors ${cardBorderClass}`} key={item.canonicalName}><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1 space-y-1.5"><div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-mono font-black text-slate-900">#{displayRank}{isTied ? " (Empate)" : ""}</span><span className="text-xs sm:text-[13px] font-bold text-slate-900 break-words">{item.canonicalName}</span>{item.hasMexicanTag && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[9.5px] font-semibold leading-none">Mexicano</span>}{item.readinessStatus === "ideal" && <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 border border-teal-300 text-[9.5px] font-bold leading-none">Ideal (Estructura + Físico)</span>}{item.readinessStatus === "potential" && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9.5px] font-semibold leading-none">Potencial Óseo (Ajustar Físico)</span>}</div><div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono"><span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-900 border border-purple-200 font-semibold">Prop: {item.proportionalityScore}% ({item.principalMatchedCount}/{item.principalActiveCount} princ. · {item.matchCount}/{item.activeIndicesCount})</span><span className={`px-1.5 py-0.5 rounded border font-semibold ${item.somatotypeScore !== null ? "bg-indigo-50 text-indigo-900 border-indigo-200" : "bg-slate-50 text-slate-500 border-slate-200"}`}>{item.somatotypeScore !== null ? `Somato: ${item.somatotypeScore}% (d=${item.somatotypeRef?.sdd?.toFixed(2)})` : "Somato: Sin ref."}</span><span className={`px-1.5 py-0.5 rounded border font-semibold ${item.compositionScore !== null ? "bg-emerald-50 text-emerald-900 border-emerald-200" : "bg-slate-50 text-slate-500 border-slate-200"}`}>{item.compositionScore !== null ? `Comp: ${item.compositionScore}% (${[item.somatotypeRef?.fatInRange === null ? null : item.somatotypeRef?.fatInRange ? "Grasa ✓" : "Grasa fuera", item.somatotypeRef?.imoInRange === null ? null : item.somatotypeRef?.imoInRange ? "IMO ✓" : "IMO fuera"].filter(Boolean).join(" · ")})` : "Comp: Sin ref."}</span></div></div><div className="flex flex-col items-end shrink-0 gap-1"><div className="text-sm font-mono font-black text-indigo-950">{mainScore}%</div><button type="button" onClick={() => setExpandedRankedSport(isExpanded ? null : item.canonicalName)} className="text-[10px] font-semibold text-indigo-700 hover:text-indigo-900 flex items-center gap-0.5 cursor-pointer"><span>{isExpanded ? "Ocultar detalle" : "Ver detalle"}</span>{isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}</button></div></div><div className="mt-2 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"><div style={{ width: `${mainScore}%` }} className={`h-full rounded-full transition-all ${barClass}`} /></div>{isExpanded && <div className="mt-2.5 pt-2 border-t border-slate-200/80 space-y-1.5 text-[10.5px]"><div><span className="font-semibold text-purple-900">Principales coincidentes ({principalMatches.length}/{item.principalActiveCount}): </span><span className="text-slate-700">{principalMatches.length > 0 ? principalMatches.map(m => m.shortLabel).join(", ") : "Ninguno"}</span></div>{principalMissing.length > 0 && <div><span className="font-semibold text-slate-500">Principales no coincidentes ({principalMissing.length}): </span><span className="text-slate-500">{principalMissing.map(m => m.shortLabel).join(", ")}</span></div>}{complementMatches.length > 0 && <div><span className="font-semibold text-emerald-800">Complementarios coincidentes ({complementMatches.length}/{item.complementActiveCount}): </span><span className="text-slate-700">{complementMatches.map(m => m.shortLabel).join(", ")}</span></div>}{complementMissing.length > 0 && <div><span className="font-semibold text-slate-500">Complementarios no coincidentes: </span><span className="text-slate-500">{complementMissing.map(m => m.shortLabel).join(", ")}</span></div>}{item.variants.length > 0 && <div><span className="font-semibold text-slate-700">Modalidades en tablas: </span><span className="text-slate-600">{item.variants.join(" · ")}</span></div>}{item.somatotypeRef && <div className="text-slate-600"><span className="font-semibold text-indigo-800">Ref. Deporte ({item.somatotypeRef.profileName}): </span><span>Grasa {item.somatotypeRef.targetFatRange} · IMO {item.somatotypeRef.targetImoRange}</span></div>}</div>}</div>;
+              })}</div>}{sourceItems.length > 10 && <div className="pt-1 flex justify-center"><button type="button" onClick={() => setShowAllRankedSports(!showAllRankedSports)} className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-semibold transition-colors cursor-pointer">{showAllRankedSports ? "Mostrar solo Top 10" : `Ver todos los deportes (${sourceItems.length})`}</button></div>}</div>;
             })()}</div></div>}{proportionsSubTab === "phantom" && <div className="space-y-3"><div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><span className="text-xs font-bold text-slate-800 block">Modelo Phantom (Ross & Marfell-Jones, 1991)</span><span className="text-[10.5px] text-slate-600">Referencia universal unisex: 170.18 cm y 64.58 kg</span></div>{isakProfile.stature > 0 ? <span className="px-2 py-1 rounded bg-sky-100 text-sky-800 text-[10.5px] font-mono font-bold shrink-0">{"HT: "}{isakProfile.stature}{" cm"}</span> : <span className="px-2 py-1 rounded bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">Falta Estatura</span>}</div><div className="space-y-2"><div className="relative"><Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" /><input type="text" value={phantomSearch} onChange={e => setPhantomSearch(e.target.value)} placeholder="Buscar variable (ej. Biacromial, Bíceps, Tórax...)" className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs placeholder:text-slate-400 focus:outline-none focus:border-sky-500" /></div><div className="flex flex-wrap gap-1 text-[10px]">{[{
                 id: "all",
                 label: "Todas"

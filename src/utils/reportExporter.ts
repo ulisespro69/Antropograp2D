@@ -1110,12 +1110,50 @@ export async function exportAnthropometryPdf(
     });
     y = Math.max(silStartY + silH, getFinalY()) + 5;
   }
+  if (content.hasVpc && content.vpcRows.length > 0) {
+    y = drawSectionBanner("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)", y, 52);
+    autoTable(doc, {
+      startY: y,
+      margin: {
+        left: margin,
+        right: margin
+      },
+      tableWidth: contentWidth,
+      theme: "grid",
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 2.3,
+        textColor: [15, 23, 42],
+        lineColor: [203, 213, 225],
+        lineWidth: .2,
+        overflow: "linebreak"
+      },
+      headStyles: {
+        fillColor: [3, 105, 161],
+        textColor: [255, 255, 255],
+        fontStyle: "bold"
+      },
+      head: [["Indicador VPC", "Resultado"]],
+      body: content.vpcRows,
+      columnStyles: {
+        0: {
+          cellWidth: 55,
+          fontStyle: "bold",
+          fillColor: [248, 250, 252]
+        },
+        1: {
+          cellWidth: 125
+        }
+      }
+    });
+    y = getFinalY() + 7;
+  }
   if (content.hasMonthly && content.monthlyTableRows.length > 0) {
-    if (content.hasSilhouette) {
+    if (content.hasSilhouette && !content.hasVpc) {
       doc.addPage();
       y = topMargin;
     } else y = ensureSpace(45, y);
-    y = drawSectionBanner("2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS", y);
+    y = drawSectionBanner(content.hasVpc ? "3. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS" : "2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS", y);
     autoTable(doc, {
       startY: y,
       margin: {
@@ -1182,44 +1220,6 @@ export async function exportAnthropometryPdf(
       }
     });
     y = getFinalY() + (content.isRestricted ? 3.5 : 7);
-  }
-  if (content.hasVpc && content.vpcRows.length > 0) {
-    y = drawSectionBanner("3. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)", y);
-    autoTable(doc, {
-      startY: y,
-      margin: {
-        left: margin,
-        right: margin
-      },
-      tableWidth: contentWidth,
-      theme: "grid",
-      styles: {
-        fontSize: 8.5,
-        cellPadding: 2.3,
-        textColor: [15, 23, 42],
-        lineColor: [203, 213, 225],
-        lineWidth: .2,
-        overflow: "linebreak"
-      },
-      headStyles: {
-        fillColor: [3, 105, 161],
-        textColor: [255, 255, 255],
-        fontStyle: "bold"
-      },
-      head: [["Indicador VPC", "Resultado"]],
-      body: content.vpcRows,
-      columnStyles: {
-        0: {
-          cellWidth: 55,
-          fontStyle: "bold",
-          fillColor: [248, 250, 252]
-        },
-        1: {
-          cellWidth: 125
-        }
-      }
-    });
-    y = getFinalY() + 7;
   }
   if (content.hasComp4C || content.hasComp5C) {
     y = drawSectionBanner(content.hasComp5C ? "4. COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "4. COMPOSICIÓN CORPORAL (4 COMPONENTES)", y, content.isRestricted ? 24 : 32);
@@ -2372,12 +2372,14 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
   if (content.hasSilhouette && silhouetteSideBySideTable) {
     children.push(spacer(100), makeSectionHeader("1. SILUETA ANTROPOMÉTRICA 2D: MEDIDAS, PUNTOS Y NOMBRES"), spacer(60, true), silhouetteSideBySideTable);
   }
-  if (monthlyTable) {
-    if (content.hasSilhouette) children.push(pageBreakParagraph());
-    else children.push(spacer(content.isRestricted ? 60 : 90));
-    children.push(makeSectionHeader("2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS"), spacer(content.isRestricted ? 35 : 45, true), monthlyTable);
+  if (vpcTable) {
+    children.push(spacer(100), makeSectionHeader("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)"), spacer(50, true), vpcTable);
   }
-  if (vpcTable) children.push(spacer(120), makeSectionHeader("3. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)"), spacer(50, true), vpcTable);
+  if (monthlyTable) {
+    if (content.hasSilhouette && !vpcTable) children.push(pageBreakParagraph());
+    else children.push(spacer(content.isRestricted ? 60 : 100));
+    children.push(makeSectionHeader(vpcTable ? "3. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS" : "2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS"), spacer(content.isRestricted ? 35 : 45, true), monthlyTable);
+  }
   if (comp4CTable || comp5CTable) {
     const compTitle = comp5CTable ? "4. COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "4. COMPOSICIÓN CORPORAL (4 COMPONENTES)";
     children.push(spacer(content.isRestricted ? 60 : 120), makeSectionHeader(compTitle), spacer(content.isRestricted ? 35 : 45, true));

@@ -12,8 +12,199 @@ import {
 } from '../types/anthropometry';
 import { MEXICO_SPORT_PROFILES, ExtendedSportProfile } from './mexicoSportsData';
 
+/**
+ * Objeto centralizado de constantes antropométricas con sus fuentes bibliográficas.
+ */
+export const CONSTANTES = {
+  // Modelo Phantom unisex — Ross & Wilson (1974); Ross & Marfell-Jones (1991); Kerr (1988)
+  PHANTOM: {
+    ESTATURA_CM: 170.18, // Ross & Wilson (1974)
+    TALLA_SENTADO_CM: 89.92, // Ross & Wilson (1974)
+    RATIO_ESTIMACION_TALLA_SENTADO: 0.52, // Proporción referencial usada únicamente bajo botón explícito
+  },
+  // Modelo de Fraccionamiento en 5 Componentes — Deborah A. Kerr (1988), M.Sc. Thesis, Simon Fraser University
+  KERR_1988: {
+    ADIPOSA: {
+      PHANTOM_MEDIA: 116.41, // Kerr (1988), Cap. 4 — Σ6 pliegues (mm)
+      PHANTOM_DE: 34.79, // Kerr (1988), Cap. 4
+      PENDIENTE_MASA: 5.85, // Kerr (1988), Cap. 4
+      INTERCEPTO_MASA: 25.6, // Kerr (1988), Cap. 4
+    },
+    MUSCULAR: {
+      PHANTOM_MEDIA: 207.21, // Kerr (1988), Cap. 4 — suma 5 perímetros corregidos (cm)
+      PHANTOM_DE: 13.74, // Kerr (1988), Cap. 4
+      PENDIENTE_MASA: 5.4, // Kerr (1988), Cap. 4
+      INTERCEPTO_MASA: 24.5, // Kerr (1988), Cap. 4
+    },
+    OSEA_CABEZA: {
+      PHANTOM_MEDIA: 56.0, // Kerr (1988), Cap. 4 — perímetro cefálico (cm), d = 0 (sin escalar por estatura)
+      PHANTOM_DE: 1.44, // Kerr (1988), Cap. 4
+      PENDIENTE_MASA: 0.18, // Kerr (1988), Cap. 4
+      INTERCEPTO_MASA: 1.2, // Kerr (1988), Cap. 4
+    },
+    OSEA_CUERPO: {
+      PHANTOM_MEDIA: 98.88, // Kerr (1988), Cap. 4 — biacromial + biiliocristal + 2*húmero + 2*fémur (cm)
+      PHANTOM_DE: 5.33, // Kerr (1988), Cap. 4
+      PENDIENTE_MASA: 1.34, // Kerr (1988), Cap. 4
+      INTERCEPTO_MASA: 6.7, // Kerr (1988), Cap. 4
+    },
+    RESIDUAL: {
+      PHANTOM_MEDIA: 109.35, // Kerr (1988), Cap. 4 — tórax AP + tórax transv. + cintura corregida (escalado por talla sentado)
+      PHANTOM_DE: 7.08, // Kerr (1988), Cap. 4
+      PENDIENTE_MASA: 1.24, // Kerr (1988), Cap. 4
+      INTERCEPTO_MASA: 6.1, // Kerr (1988), Cap. 4
+    },
+    PIEL: {
+      CSA_HOMBRE_MAYOR_12: 68.308, // Kerr (1988), tesis SFU — varones > 12 años
+      CSA_MUJER_MAYOR_12: 73.074, // Kerr (1988), tesis SFU — mujeres > 12 años (media con 68.308 = 70.691 exacto; corrige el error común 73.704)
+      CSA_MENOR_12: 70.691, // Kerr (1988), tesis SFU — ambos sexos < 12 años: (68.308 + 73.074) / 2
+      EDAD_CORTE_CSA: 12, // Kerr (1988)
+      EXP_PESO_BSA: 0.425, // Du Bois & Du Bois (1916) / Kerr (1988)
+      EXP_ESTATURA_BSA: 0.725, // Du Bois & Du Bois (1916) / Kerr (1988)
+      DIVISOR_BSA: 10000, // Conversión cm² a m²
+      ESPESOR_HOMBRE_MM: 2.07, // Kerr (1988) — espesor medio piel en varones (mm)
+      ESPESOR_MUJER_MM: 1.96, // Kerr (1988) — espesor medio piel en mujeres (mm)
+      DENSIDAD_PIEL: 1.05, // Kerr (1988) — densidad cutánea (g/cm³)
+    },
+    LIMITE_ERROR_CIERRE_PORC: 5, // ±5 % criterio estándar de aceptación de cierre anatómico en 5C
+  },
+  // Techo fisiológico del Índice Músculo-Óseo (IMO) — Francis Holway (cineantropometría aplicada) / Ross & Kerr
+  IMO_HOLWAY: {
+    TECHO_HOMBRES: 5.2, // Holway — límite superior de referencia en varones (kg músculo / kg hueso)
+    TECHO_MUJERES: 4.7, // Holway — límite superior de referencia en mujeres (kg músculo / kg hueso)
+  },
+  // Modelo de 4 Componentes (4C)
+  MODELO_4C: {
+    FAULKNER_1968: {
+      PENDIENTE_H: 0.153, // Faulkner (1968) — varones Σ4 pliegues
+      INTERCEPTO_H: 5.783, // Faulkner (1968)
+      PENDIENTE_M: 0.213, // Faulkner (1968) — mujeres Σ4 pliegues
+      INTERCEPTO_M: 7.9, // Faulkner (1968)
+    },
+    ROCHA_1975: {
+      MULTIPLICADOR: 400, // Von Döbeln (1964) modificada por Rocha (1975): (H² × biest × fem × 400)^0.712 × 3.02
+      EXPONENTE: 0.712, // Rocha (1975)
+      ESCALA: 3.02, // Rocha (1975)
+    },
+    WURCH_1974: {
+      RESIDUAL_HOMBRES_PORC: 24.1, // Würch (1974) — constante residual masculina (%)
+      RESIDUAL_MUJERES_PORC: 20.9, // Würch (1974) — constante residual femenina (%)
+    },
+    LIMITE_SIN_EXPLICAR_PORC: 3, // ±3 % umbral de advertencia cuando masa muscular proviene de Lee o Poortmans
+    GRASA_MIN_PORC: 3,
+    GRASA_MAX_PORC: 55,
+  },
+  // Ecuación de Masa Muscular Esquelética — Lee et al. (2000), Am J Clin Nutr 72:796-803 (Modelo 1, solo adultos ≥ 18 años)
+  LEE_2000: {
+    EDAD_MINIMA_ADULTOS: 18, // Lee et al. (2000) — validado en adultos (≥ 18 años)
+    COEF_CAG2: 0.00744, // Lee et al. (2000), Modelo 1
+    COEF_CTG2: 0.00088, // Lee et al. (2000), Modelo 1
+    COEF_CCG2: 0.00441, // Lee et al. (2000), Modelo 1
+    COEF_SEXO: 2.4, // Lee et al. (2000), Modelo 1 (1 = hombre, 0 = mujer)
+    COEF_EDAD: -0.048, // Lee et al. (2000), Modelo 1
+    INTERCEPTO: 7.8, // Lee et al. (2000), Modelo 1
+    ETNIA: {
+      caucasian: 0, // Lee et al. (2000), Modelo 1
+      african: 1.1, // Lee et al. (2000), Modelo 1 (+1.1 afrodescendiente)
+      asian: -2.0, // Lee et al. (2000), Modelo 1 (-2.0 asiático)
+    },
+  },
+  // Ecuación de Masa Muscular Esquelética — Poortmans et al. (2005), Med Sci Sports Exerc 37(2):316-322 (solo niños/adolescentes ≤ 18 años)
+  POORTMANS_2005: {
+    EDAD_MAXIMA_PEDIATRICA: 18, // Poortmans et al. (2005) — población infantil y adolescente (≤ 18 años)
+    COEF_PBC2: 0.0064, // Poortmans et al. (2005)
+    COEF_PMC2: 0.0032, // Poortmans et al. (2005)
+    COEF_PPC2: 0.0015, // Poortmans et al. (2005)
+    COEF_SEXO: 2.56, // Poortmans et al. (2005) (1 = niño, 0 = niña)
+    COEF_EDAD: 0.136, // Poortmans et al. (2005)
+  },
+  // Rangos de aplicabilidad de ecuaciones de % grasa corporal
+  ECUACIONES_GRASA: {
+    DURNIN_WOMERSLEY_1974: { EDAD_MIN: 16, EDAD_MAX: 72 }, // Durnin & Womersley (1974), Br J Nutr 32:77-97
+    SLOAN_1962_1967: { HOMBRES_MIN: 18, HOMBRES_MAX: 26, MUJERES_MIN: 17, MUJERES_MAX: 25 }, // Sloan (1967) varones; Sloan, Burt & Blyth (1962) mujeres
+    WILMORE_BEHNKE_1969_1970: { HOMBRES_MIN: 18, HOMBRES_MAX: 29, MUJERES_MIN: 17, MUJERES_MAX: 38 }, // Wilmore & Behnke (1969, 1970)
+    JACKSON_POLLOCK_1978_1980: { EDAD_MIN: 18, EDAD_MAX: 61 }, // Jackson & Pollock (1978) varones; Jackson, Pollock & Ward (1980) mujeres
+    THORLAND_1984: { EDAD_MIN: 14, EDAD_MAX: 22 }, // Thorland et al. (1984), Med Sci Sports Exerc
+    SLAUGHTER_1988: { EDAD_MIN: 8, EDAD_MAX: 18 }, // Slaughter et al. (1988), Hum Biol 60:709-723
+    UMBRAL_MIN_FISIOLOGICO_PORC: 3, // Grasa esencial mínima referencial (%) para advertencia sin recortar resultado
+  },
+  // Somatotipo de Heath-Carter — Carter & Heath (1990)
+  SOMATOTIPO: {
+    TOLERANCIA_CENTRAL: 1.0, // Ningún componente difiere en más de 1.0 unidad de los otros dos (Carter & Heath, 1990)
+    TOLERANCIA_CATEGORIAS: 0.5, // Tolerancia de 1/2 unidad para categorías balanceadas y codominantes
+    UMBRAL_ECTO_ALTO_HWR: 40.75, // Carter & Heath (1990)
+    UMBRAL_ECTO_BAJO_HWR: 38.25, // Carter & Heath (1990): HWR >= 38.25 -> 0.463*HWR - 17.63; < 38.25 -> 0.1
+  },
+  // Velocidad Pico de Crecimiento (VPC / Maturity Offset) — Mirwald et al. (2002), Med Sci Sports Exerc 34(4):689-694
+  MIRWALD_2002: {
+    EDAD_MIN: 8, // Rango válido de aplicación (8–18 años)
+    EDAD_MAX: 18, // Rango válido de aplicación (8–18 años)
+    ERROR_ESTANDAR_ANOS: 0.57, // Error estándar de estimación (SEE) del método Mirwald et al. (2002)
+  },
+  // Índices de salud / proporcionalidad — OMS
+  INDICES_ANTROPOMETRICOS: {
+    IMC_CORTES: { BAJO_PESO: 18.5, NORMAL_MAX: 24.9, SOBREPESO_MAX: 29.9, OBESIDAD_I_MAX: 34.9, OBESIDAD_II_MAX: 39.9 }, // OMS (WHO, 1995/2000)
+    ICC_RIESGO: { HOMBRES_ALTO: 0.90, MUJERES_ALTO: 0.85 }, // OMS (WHO, 2008) — riesgo cardiometabólico elevado
+  },
+  // Rangos plausibles para validación de entradas antropométricas
+  VALIDACION: {
+    PLIEGUES_MM: { MIN: 2, MAX: 60, UMBRAL_CM: 2 }, // Rango fisiológico habitual en pliegues cutáneos (mm); < 2 sugiere captura en cm
+    BASICAS: {
+      bodyMass: { min: 10, max: 250, label: "Masa Corporal", unit: "kg" },
+      stature: { min: 70, max: 245, label: "Estatura", unit: "cm" },
+      sittingHeight: { min: 35, max: 130, label: "Estatura Sentado", unit: "cm" },
+      armSpan: { min: 65, max: 260, label: "Envergadura", unit: "cm" },
+      age: { min: 2, max: 110, label: "Edad", unit: "años" },
+    },
+    PERIMETROS_CM: {
+      headGirth: { min: 35, max: 70, label: "Cabeza", unit: "cm" },
+      neckGirth: { min: 20, max: 60, label: "Cuello", unit: "cm" },
+      armRelaxedGirth: { min: 12, max: 65, label: "Brazo relajado", unit: "cm" },
+      armFlexedGirth: { min: 12, max: 70, label: "Brazo contraído", unit: "cm" },
+      forearmGirth: { min: 12, max: 50, label: "Antebrazo", unit: "cm" },
+      wristGirth: { min: 10, max: 30, label: "Muñeca", unit: "cm" },
+      chestGirth: { min: 45, max: 165, label: "Tórax", unit: "cm" },
+      waistGirth: { min: 40, max: 180, label: "Cintura", unit: "cm" },
+      hipGirth: { min: 45, max: 185, label: "Caderas", unit: "cm" },
+      thighGlutealGirth: { min: 25, max: 110, label: "Muslo (1 cm glúteo)", unit: "cm" },
+      thighMidGirth: { min: 25, max: 105, label: "Muslo medio", unit: "cm" },
+      calfGirth: { min: 15, max: 70, label: "Pantorrilla", unit: "cm" },
+      ankleGirth: { min: 12, max: 40, label: "Tobillo", unit: "cm" },
+    },
+    LONGITUDES_CM: {
+      acromialeRadiale: { min: 15, max: 50, label: "Acromiale-radiale", unit: "cm" },
+      radialeStylion: { min: 12, max: 45, label: "Radiale-stylion", unit: "cm" },
+      midstylionDactylion: { min: 10, max: 30, label: "Midstylion-dactylion", unit: "cm" },
+      iliospinaleHeight: { min: 40, max: 140, label: "Altura Iliospinale", unit: "cm" },
+      trochantericHeight: { min: 40, max: 140, label: "Altura Trochanteria", unit: "cm" },
+      trochTibialeLat: { min: 20, max: 70, label: "Troch-tibiale laterale", unit: "cm" },
+      tibialeLatHeight: { min: 20, max: 75, label: "Altura Tibiale laterale", unit: "cm" },
+      tibMedSphyrionTib: { min: 18, max: 65, label: "Tib med-sphyrion tibiale", unit: "cm" },
+      footLength: { min: 12, max: 38, label: "Longitud del pie", unit: "cm" },
+    },
+    DIAMETROS_CM: {
+      biacromial: { min: 20, max: 60, label: "Biacromial", unit: "cm" },
+      apAbdominal: { min: 10, max: 45, label: "Abdominal A-P", unit: "cm" },
+      biiliocristal: { min: 15, max: 50, label: "Biiliocristal", unit: "cm" },
+      transverseChest: { min: 15, max: 50, label: "Tórax transverso", unit: "cm" },
+      apChest: { min: 10, max: 40, label: "Tórax A-P", unit: "cm" },
+      humeral: { min: 4, max: 12, label: "Humeral", unit: "cm" },
+      biestyloid: { min: 3, max: 10, label: "Biestiloideo", unit: "cm" },
+      femoral: { min: 5, max: 15, label: "Femoral", unit: "cm" },
+      ankleBreadth: { min: 4, max: 12, label: "Diámetro Tobillo", unit: "cm" },
+      handBreadth: { min: 5, max: 14, label: "Diámetro Mano", unit: "cm" },
+    },
+    RATIO_SENTADO_ESTATURA_MIN: 0.44, // Relación talla sentado / estatura mínima fisiológica
+    RATIO_SENTADO_ESTATURA_MAX: 0.60, // Relación talla sentado / estatura máxima fisiológica
+  },
+} as const;
+
+const isValidPositive = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0;
+
 export interface LeeMuscleMassResult {
   isAvailable: boolean;
+  isAgeBlocked?: boolean;
   muscleMassKg: number;
   muscleMassPercent: number;
   cag: number;
@@ -27,6 +218,7 @@ export interface LeeMuscleMassResult {
 
 export interface PoortmansMuscleMassResult {
   isAvailable: boolean;
+  isAgeBlocked?: boolean;
   muscleMassKg: number;
   muscleMassPercent: number;
   pbc: number;
@@ -39,6 +231,7 @@ export interface PoortmansMuscleMassResult {
 }
 
 export interface FourComponentCalcResult {
+  isComplete: boolean;
   fatMassKg: number;
   fatMassPercent: number;
   muscleMassKg: number;
@@ -48,6 +241,11 @@ export interface FourComponentCalcResult {
   residualMassKg: number;
   residualMassPercent: number;
   totalKg: number;
+  sumMassKg: number;
+  sumPercent: number;
+  unexplainedKg: number;
+  unexplainedPercent: number;
+  unexplainedExceeded: boolean;
   sumThreeSkinfolds: number;
   sumSixSkinfolds: number;
   sumEightSkinfolds: number;
@@ -60,6 +258,7 @@ export interface FourComponentCalcResult {
   muscleFormulaLabel?: string;
   residualFormulaLabel?: string;
   missingFields4C?: string[];
+  outOfRangeMessage?: string;
 }
 
 export interface FiveComponentCalcResult {
@@ -84,6 +283,11 @@ export interface FiveComponentCalcResult {
   muscleToAdiposeRatio: number;
   bodySurfaceArea: number;
   differenceKg: number;
+  closureErrorPercent: number;
+  closureExceeded: boolean;
+  isNormalizedToWeight: boolean;
+  adjustmentFactor?: number;
+  outOfRangeTissues?: string[];
   skinThickness?: number;
   csaConstant?: number;
   zAdipose?: number;
@@ -109,6 +313,7 @@ export interface FiveComponentCalcResult {
 export interface SomatotypeCalcResult {
   endomorphy: number;
   mesomorphy: number;
+  ecto_raw?: number;
   ectomorphy: number;
   x: number;
   y: number;
@@ -152,6 +357,8 @@ export interface FatFormulaResult {
   skinfoldsRequired: string[];
   isAvailable: boolean;
   missingSkinfolds: string[];
+  missingAge?: boolean;
+  belowMinFatWarning?: boolean;
   slaughterMeta?: SlaughterFormulaMeta;
 }
 
@@ -253,52 +460,56 @@ export function computeLeeMuscleMass(
   customThighGirth?: number
 ): LeeMuscleMassResult {
   const missing: string[] = [];
-  const stature = p.stature || 0;
-  if (stature <= 0) missing.push("Estatura");
-  const armGirth = p.armRelaxedGirth || 0;
-  const triceps = p.triceps || 0;
-  if (armGirth <= 0) missing.push("Brazo relajado (Circunf./Perím.)");
-  if (triceps <= 0) missing.push("Pliegue tríceps");
-  const thighGirth = customThighGirth !== void 0 && customThighGirth > 0 ? customThighGirth : p.thighMidGirth || 0;
-  const frontThigh = p.frontThigh || 0;
-  if (thighGirth <= 0) missing.push("Circunferencia / Perímetro de muslo medio");
-  if (frontThigh <= 0) missing.push("Pliegue muslo frontal");
-  const calfGirth = p.calfGirth || 0;
-  const medialCalf = p.medialCalf || 0;
-  if (calfGirth <= 0) missing.push("Pantorrilla / Pierna máxima (Circunf./Perím.)");
-  if (medialCalf <= 0) missing.push("Pliegue pantorrilla (pierna) medial");
+  const stature = p.stature;
+  if (!isValidPositive(stature)) missing.push("Estatura");
+  const armGirth = p.armRelaxedGirth;
+  const triceps = p.triceps;
+  if (!isValidPositive(armGirth)) missing.push("Brazo relajado (Circunf./Perím.)");
+  if (!isValidPositive(triceps)) missing.push("Pliegue tríceps");
+  const thighGirth = customThighGirth !== void 0 && isValidPositive(customThighGirth) ? customThighGirth : p.thighMidGirth;
+  const frontThigh = p.frontThigh;
+  if (!isValidPositive(thighGirth)) missing.push("Circunferencia / Perímetro de muslo medio");
+  if (!isValidPositive(frontThigh)) missing.push("Pliegue muslo frontal");
+  const calfGirth = p.calfGirth;
+  const medialCalf = p.medialCalf;
+  if (!isValidPositive(calfGirth)) missing.push("Pantorrilla / Pierna máxima (Circunf./Perím.)");
+  if (!isValidPositive(medialCalf)) missing.push("Pliegue pantorrilla (pierna) medial");
   const effectiveAge = getEffectiveChronologicalAge(p);
-  if (effectiveAge <= 0) missing.push("Edad");
+  if (!isValidPositive(effectiveAge)) missing.push("Edad");
+  const isAgeBlocked = isValidPositive(effectiveAge) && effectiveAge < CONSTANTES.LEE_2000.EDAD_MINIMA_ADULTOS;
+  if (isAgeBlocked) missing.push("Lee (2000) aplica solo a adultos (≥ 18 años)");
+
+  const razaVal = CONSTANTES.LEE_2000.ETNIA[ethnicity] ?? 0;
+  if (missing.length > 0) return {
+    isAvailable: false,
+    isAgeBlocked,
+    muscleMassKg: 0,
+    muscleMassPercent: 0,
+    cag: 0,
+    ctg: 0,
+    ccg: 0,
+    statureM: isValidPositive(stature) ? Number((stature / 100).toFixed(2)) : 0,
+    ethnicity,
+    ethnicityValue: razaVal,
+    missingFields: missing
+  };
+
   const pi = Math.PI;
   const H = stature / 100;
   const CAG = Math.max(0, armGirth - pi * triceps / 10);
   const CTG = Math.max(0, thighGirth - pi * frontThigh / 10);
   const CCG = Math.max(0, calfGirth - pi * medialCalf / 10);
   const sexoVal = p.sex === "M" ? 1 : 0;
-  const edadVal = effectiveAge;
-  let razaVal = 0;
-  if (ethnicity === "african") razaVal = 1.1;else if (ethnicity === "asian") razaVal = -2;else razaVal = 0;
-  if (missing.length > 0 || H <= 0) return {
-    isAvailable: false,
-    muscleMassKg: 0,
-    muscleMassPercent: 0,
-    cag: Number(CAG.toFixed(2)),
-    ctg: Number(CTG.toFixed(2)),
-    ccg: Number(CCG.toFixed(2)),
-    statureM: Number(H.toFixed(2)),
-    ethnicity,
-    ethnicityValue: razaVal,
-    missingFields: missing
-  };
-  const termCAG = .00744 * Math.pow(CAG, 2);
-  const termCTG = 88e-5 * Math.pow(CTG, 2);
-  const termCCG = .00441 * Math.pow(CCG, 2);
-  const mme = H * (termCAG + termCTG + termCCG) + 2.4 * sexoVal - .048 * edadVal + razaVal + 7.8;
+  const termCAG = CONSTANTES.LEE_2000.COEF_CAG2 * Math.pow(CAG, 2);
+  const termCTG = CONSTANTES.LEE_2000.COEF_CTG2 * Math.pow(CTG, 2);
+  const termCCG = CONSTANTES.LEE_2000.COEF_CCG2 * Math.pow(CCG, 2);
+  const mme = H * (termCAG + termCTG + termCCG) + CONSTANTES.LEE_2000.COEF_SEXO * sexoVal + CONSTANTES.LEE_2000.COEF_EDAD * effectiveAge + razaVal + CONSTANTES.LEE_2000.INTERCEPTO;
   const muscleMassKg = Math.max(0, Number(mme.toFixed(2)));
   return {
     isAvailable: true,
+    isAgeBlocked: false,
     muscleMassKg,
-    muscleMassPercent: p.bodyMass > 0 ? Number((muscleMassKg / p.bodyMass * 100).toFixed(1)) : 0,
+    muscleMassPercent: isValidPositive(p.bodyMass) ? Number((muscleMassKg / p.bodyMass * 100).toFixed(1)) : 0,
     cag: Number(CAG.toFixed(2)),
     ctg: Number(CTG.toFixed(2)),
     ccg: Number(CCG.toFixed(2)),
@@ -311,55 +522,60 @@ export function computeLeeMuscleMass(
 /**
  * Ecuación de Poortmans et al. (2005) para Masa Muscular Esquelética:
  * MM (kg) = Estatura (m) * [(0.0064 * PBC^2) + (0.0032 * PMC^2) + (0.0015 * PPC^2)] + (2.56 * S) + (0.136 * Edad)
- * Donde S = Sexo (0 = niña, 1 = niño)
+ * Donde S = Sexo (0 = niña, 1 = niño). Aplica solo a niños y adolescentes (≤ 18 años).
  */
 export function computePoortmansMuscleMass(
   p: IsakProfile,
   customThighGirth?: number
 ): PoortmansMuscleMassResult {
   const missing: string[] = [];
-  const stature = p.stature || 0;
-  if (stature <= 0) missing.push("Estatura");
-  const armGirth = p.armRelaxedGirth || 0;
-  const triceps = p.triceps || 0;
-  if (armGirth <= 0) missing.push("Perímetro / Circunferencia brazo relajado");
-  if (triceps <= 0) missing.push("Pliegue tríceps");
-  const thighGirth = customThighGirth !== void 0 && customThighGirth > 0 ? customThighGirth : p.thighMidGirth || 0;
-  const frontThigh = p.frontThigh || 0;
-  if (thighGirth <= 0) missing.push("Perímetro / Circunferencia muslo medio");
-  if (frontThigh <= 0) missing.push("Pliegue muslo frontal (anterior)");
-  const calfGirth = p.calfGirth || 0;
-  const medialCalf = p.medialCalf || 0;
-  if (calfGirth <= 0) missing.push("Perímetro / Circunferencia pantorrilla (pierna máxima)");
-  if (medialCalf <= 0) missing.push("Pliegue pantorrilla (pierna) medial");
+  const stature = p.stature;
+  if (!isValidPositive(stature)) missing.push("Estatura");
+  const armGirth = p.armRelaxedGirth;
+  const triceps = p.triceps;
+  if (!isValidPositive(armGirth)) missing.push("Perímetro / Circunferencia brazo relajado");
+  if (!isValidPositive(triceps)) missing.push("Pliegue tríceps");
+  const thighGirth = customThighGirth !== void 0 && isValidPositive(customThighGirth) ? customThighGirth : p.thighMidGirth;
+  const frontThigh = p.frontThigh;
+  if (!isValidPositive(thighGirth)) missing.push("Perímetro / Circunferencia muslo medio");
+  if (!isValidPositive(frontThigh)) missing.push("Pliegue muslo frontal (anterior)");
+  const calfGirth = p.calfGirth;
+  const medialCalf = p.medialCalf;
+  if (!isValidPositive(calfGirth)) missing.push("Perímetro / Circunferencia pantorrilla (pierna máxima)");
+  if (!isValidPositive(medialCalf)) missing.push("Pliegue pantorrilla (pierna) medial");
   const effectiveAge = getEffectiveChronologicalAge(p);
-  if (effectiveAge <= 0) missing.push("Edad");
+  if (!isValidPositive(effectiveAge)) missing.push("Edad");
+  const isAgeBlocked = isValidPositive(effectiveAge) && effectiveAge > CONSTANTES.POORTMANS_2005.EDAD_MAXIMA_PEDIATRICA;
+  if (isAgeBlocked) missing.push("Poortmans (2005) aplica solo a niños y adolescentes (≤ 18 años)");
+
+  const sexCode: 0 | 1 = p.sex === "M" ? 1 : 0;
+  if (missing.length > 0) {
+    return {
+      isAvailable: false,
+      isAgeBlocked,
+      muscleMassKg: 0,
+      muscleMassPercent: 0,
+      pbc: 0,
+      pmc: 0,
+      ppc: 0,
+      statureM: isValidPositive(stature) ? Number((stature / 100).toFixed(2)) : 0,
+      sexCode,
+      ageYears: isValidPositive(effectiveAge) ? effectiveAge : 0,
+      missingFields: missing
+    };
+  }
   const pi = Math.PI;
   const H = stature / 100;
   const PBC = Math.max(0, armGirth - pi * triceps / 10);
   const PMC = Math.max(0, thighGirth - pi * frontThigh / 10);
   const PPC = Math.max(0, calfGirth - pi * medialCalf / 10);
-  const sexCode: 0 | 1 = p.sex === "M" ? 1 : 0;
-  if (missing.length > 0 || H <= 0) {
-    return {
-      isAvailable: false,
-      muscleMassKg: 0,
-      muscleMassPercent: 0,
-      pbc: Number(PBC.toFixed(2)),
-      pmc: Number(PMC.toFixed(2)),
-      ppc: Number(PPC.toFixed(2)),
-      statureM: Number(H.toFixed(2)),
-      sexCode,
-      ageYears: effectiveAge,
-      missingFields: missing
-    };
-  }
-  const mmKgRaw = H * (.0064 * Math.pow(PBC, 2) + .0032 * Math.pow(PMC, 2) + .0015 * Math.pow(PPC, 2)) + 2.56 * sexCode + .136 * effectiveAge;
+  const mmKgRaw = H * (CONSTANTES.POORTMANS_2005.COEF_PBC2 * Math.pow(PBC, 2) + CONSTANTES.POORTMANS_2005.COEF_PMC2 * Math.pow(PMC, 2) + CONSTANTES.POORTMANS_2005.COEF_PPC2 * Math.pow(PPC, 2)) + CONSTANTES.POORTMANS_2005.COEF_SEXO * sexCode + CONSTANTES.POORTMANS_2005.COEF_EDAD * effectiveAge;
   const muscleMassKg = Math.max(0, Number(mmKgRaw.toFixed(2)));
   return {
     isAvailable: true,
+    isAgeBlocked: false,
     muscleMassKg,
-    muscleMassPercent: p.bodyMass > 0 ? Number((muscleMassKg / p.bodyMass * 100).toFixed(1)) : 0,
+    muscleMassPercent: isValidPositive(p.bodyMass) ? Number((muscleMassKg / p.bodyMass * 100).toFixed(1)) : 0,
     pbc: Number(PBC.toFixed(2)),
     pmc: Number(PMC.toFixed(2)),
     ppc: Number(PPC.toFixed(2)),
@@ -433,9 +649,10 @@ export function computeSlaughterIntercept(
   };
 }
 /**
-* Cálculo del Modelo de 4 Componentes (4C)
-* - Modo estándar: Grasa seleccionada · Rocha (Óseo) · Würch (Residual) · Sustracción 4C o Lee (2000)
-* - Modo Slaughter (8–18 años): Slaughter (Grasa) · Poortmans et al. (2005) (Muscular) · Von Döbeln mod. Rocha (1975) (Óseo) · Por Diferencia (Residual)
+* Cálculo del Modelo de 4 Componentes (4C) — función dt
+* - Modo estándar: Grasa seleccionada · Rocha (Óseo) · Würch (Residual 24.1% H / 20.9% M) · Sustracción 4C o Lee (2000, solo adultos)
+* - Modo Slaughter (8–18 años): Slaughter (Grasa) · Poortmans et al. (2005, solo niños/adolescentes) (Muscular) · Von Döbeln mod. Rocha (1975) (Óseo) · Por Diferencia (Residual)
+* - Regla estricta: si falta cualquier dato obligatorio o es NaN/0/negativo, isComplete: false y NO calcula resultados parciales.
 */
 export function computeFourComponent(
   p: IsakProfile,
@@ -450,93 +667,153 @@ export function computeFourComponent(
 ): FourComponentCalcResult {
   const leeResult = computeLeeMuscleMass(p, ethnicityLee, customThighGirth);
   const poortmansResult = useSlaughterMode ? computePoortmansMuscleMass(p, customThighGirth) : void 0;
-  if (!p.bodyMass || !p.stature || p.bodyMass <= 0 || p.stature <= 0) return {
-    fatMassKg: 0,
-    fatMassPercent: 0,
-    muscleMassKg: 0,
-    muscleMassPercent: 0,
-    boneMassKg: 0,
-    boneMassPercent: 0,
-    residualMassKg: 0,
-    residualMassPercent: 0,
-    totalKg: p.bodyMass || 0,
-    sumThreeSkinfolds: 0,
-    sumSixSkinfolds: 0,
-    sumEightSkinfolds: 0,
-    method: customMethodName || "4C",
-    leeResult,
-    useLeeFormula: useSlaughterMode ? false : useLeeFormula,
-    poortmansResult,
-    isPediatricSlaughterMode: useSlaughterMode
-  };
-  const sumThree = (p.subscapular || 0) + (p.supraspinale || 0) + (p.abdominal || 0);
-  const sum4 = p.triceps + p.subscapular + p.supraspinale + p.abdominal;
-  const sumSix = p.triceps + p.subscapular + p.supraspinale + p.abdominal + p.frontThigh + p.medialCalf;
-  const sumEight = sumSix + p.biceps + p.iliacCrest;
-  const missingFields4C: string[] = [];
-  let fatPercent = 0;
+  const wurchMale = CONSTANTES.MODELO_4C.WURCH_1974.RESIDUAL_HOMBRES_PORC;
+  const wurchFemale = CONSTANTES.MODELO_4C.WURCH_1974.RESIDUAL_MUJERES_PORC;
+  const residualPctDefault = p.sex === "F" ? wurchFemale : wurchMale;
+
   let methodLabel = customMethodName || (useSlaughterMode
     ? "Slaughter (1988) · Poortmans (2005) · Von Döbeln-Rocha (1975) · Residual (Por Diferencia)"
-    : "Grasa seleccionada · Rocha (Óseo) · Residual (H 24%, M 21%)");
-  if (customFatPercent !== void 0 && customFatPercent > 0) {
-    fatPercent = Math.max(3, Math.min(55, customFatPercent));
+    : `Grasa seleccionada · Rocha (Óseo) · Residual Würch (H ${wurchMale}%, M ${wurchFemale}%)`);
+
+  const missingFields4C: string[] = [];
+  if (!isValidPositive(p.bodyMass)) missingFields4C.push("Masa Corporal");
+  if (!isValidPositive(p.stature)) missingFields4C.push("Estatura");
+  if (!isValidPositive(p.femoral)) missingFields4C.push("Diámetro Femoral");
+  if (!isValidPositive(p.biestyloid)) missingFields4C.push("Diámetro Biestiloideo");
+
+  let fatPercent = 0;
+  let fatReady = false;
+  if (customFatPercent !== void 0 && Number.isFinite(customFatPercent) && customFatPercent > 0) {
+    fatPercent = customFatPercent;
+    fatReady = true;
   } else if (useSlaughterMode) {
-    if (p.triceps <= 0) missingFields4C.push("Pliegue Tríceps");
-    if (p.subscapular <= 0) missingFields4C.push("Pliegue Subescapular");
-    fatPercent = 0;
+    if (customMissingFields.length > 0) {
+      customMissingFields.forEach(mf => {
+        if (!missingFields4C.includes(mf)) missingFields4C.push(mf);
+      });
+    } else {
+      if (!isValidPositive(p.triceps)) missingFields4C.push("Pliegue Tríceps");
+      if (!isValidPositive(p.subscapular)) missingFields4C.push("Pliegue Subescapular");
+    }
   } else if (requireCustomFat) {
     customMissingFields.forEach(mf => {
       if (!missingFields4C.includes(mf)) missingFields4C.push(mf);
     });
-    fatPercent = 0;
   } else {
-    if (p.triceps <= 0) missingFields4C.push("Pliegue Tríceps");
-    if (p.subscapular <= 0) missingFields4C.push("Pliegue Subescapular");
-    if (p.supraspinale <= 0) missingFields4C.push("Pliegue Supraespinal");
-    if (p.abdominal <= 0) missingFields4C.push("Pliegue Abdominal");
-    const hasAllFaulkner4 = p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.abdominal > 0;
-    if (hasAllFaulkner4 && sum4 > 0) {
-      if (p.sex === "M") fatPercent = sum4 * .153 + 5.783;else fatPercent = sum4 * .213 + 7.9;
-      fatPercent = Math.max(3, Math.min(55, fatPercent));
-    } else fatPercent = 0;
+    if (!isValidPositive(p.triceps)) missingFields4C.push("Pliegue Tríceps");
+    if (!isValidPositive(p.subscapular)) missingFields4C.push("Pliegue Subescapular");
+    if (!isValidPositive(p.supraspinale)) missingFields4C.push("Pliegue Supraespinal");
+    if (!isValidPositive(p.abdominal)) missingFields4C.push("Pliegue Abdominal");
+    if (isValidPositive(p.triceps) && isValidPositive(p.subscapular) && isValidPositive(p.supraspinale) && isValidPositive(p.abdominal)) {
+      const sum4 = p.triceps + p.subscapular + p.supraspinale + p.abdominal;
+      const faul = CONSTANTES.MODELO_4C.FAULKNER_1968;
+      fatPercent = p.sex === "M" ? sum4 * faul.PENDIENTE_H + faul.INTERCEPTO_H : sum4 * faul.PENDIENTE_M + faul.INTERCEPTO_M;
+      fatReady = Number.isFinite(fatPercent) && fatPercent > 0;
+    }
   }
-  const fatMassKg = p.bodyMass * fatPercent / 100;
-  const statureM = (p.stature || 0) / 100;
-  const femM = (p.femoral || 0) / 100;
-  const biestM = (p.biestyloid || 0) / 100;
-  if (femM <= 0) missingFields4C.push("Diámetro Femoral");
-  if (biestM <= 0) missingFields4C.push("Diámetro Biestiloideo");
-  const boneFactor = Math.pow(statureM, 2) * biestM * femM * 400;
-  let boneMassKg = 0;
-  if (statureM > 0 && femM > 0 && biestM > 0) boneMassKg = Math.pow(Math.max(0, boneFactor), .712) * 3.02;
-  const boneMassPercent = p.bodyMass > 0 ? boneMassKg / p.bodyMass * 100 : 0;
+
   if (useSlaughterMode) {
     if (poortmansResult && !poortmansResult.isAvailable) {
       poortmansResult.missingFields.forEach(mf => {
         if (!missingFields4C.includes(mf)) missingFields4C.push(mf);
       });
     }
-    const muscleMassKg = poortmansResult?.isAvailable ? poortmansResult.muscleMassKg : 0;
-    const muscleMassPercent = poortmansResult?.isAvailable ? poortmansResult.muscleMassPercent : 0;
-    let residualMassKg = 0;
-    let residualMassPercent = 0;
-    if (fatMassKg > 0 && muscleMassKg > 0 && boneMassKg > 0 && p.bodyMass > 0) {
-      residualMassKg = Math.max(0, p.bodyMass - (fatMassKg + muscleMassKg + boneMassKg));
-      residualMassPercent = residualMassKg / p.bodyMass * 100;
+  } else if (useLeeFormula) {
+    if (!leeResult.isAvailable) {
+      leeResult.missingFields.forEach(mf => {
+        if (!missingFields4C.includes(mf)) missingFields4C.push(mf);
+      });
     }
+  }
+
+  const sumThree = isValidPositive(p.subscapular) && isValidPositive(p.supraspinale) && isValidPositive(p.abdominal)
+    ? Number((p.subscapular + p.supraspinale + p.abdominal).toFixed(1))
+    : 0;
+  const sumSix = isValidPositive(p.triceps) && isValidPositive(p.subscapular) && isValidPositive(p.supraspinale) && isValidPositive(p.abdominal) && isValidPositive(p.frontThigh) && isValidPositive(p.medialCalf)
+    ? Number((p.triceps + p.subscapular + p.supraspinale + p.abdominal + p.frontThigh + p.medialCalf).toFixed(1))
+    : 0;
+  const sumEight = sumSix > 0 && isValidPositive(p.biceps) && isValidPositive(p.iliacCrest)
+    ? Number((sumSix + p.biceps + p.iliacCrest).toFixed(1))
+    : 0;
+
+  if (missingFields4C.length > 0 || !fatReady) {
     return {
-      fatMassKg: Number(fatMassKg.toFixed(2)),
-      fatMassPercent: Number(fatPercent.toFixed(1)),
-      muscleMassKg: Number(muscleMassKg.toFixed(2)),
-      muscleMassPercent: Number(muscleMassPercent.toFixed(1)),
-      boneMassKg: Number(boneMassKg.toFixed(2)),
-      boneMassPercent: Number(boneMassPercent.toFixed(1)),
-      residualMassKg: Number(residualMassKg.toFixed(2)),
-      residualMassPercent: Number(residualMassPercent.toFixed(1)),
+      isComplete: false,
+      fatMassKg: 0,
+      fatMassPercent: 0,
+      muscleMassKg: 0,
+      muscleMassPercent: 0,
+      boneMassKg: 0,
+      boneMassPercent: 0,
+      residualMassKg: 0,
+      residualMassPercent: 0,
+      totalKg: isValidPositive(p.bodyMass) ? p.bodyMass : 0,
+      sumMassKg: 0,
+      sumPercent: 0,
+      unexplainedKg: 0,
+      unexplainedPercent: 0,
+      unexplainedExceeded: false,
+      sumThreeSkinfolds: sumThree,
+      sumSixSkinfolds: sumSix,
+      sumEightSkinfolds: sumEight,
+      method: methodLabel,
+      leeResult,
+      useLeeFormula: useSlaughterMode ? false : useLeeFormula,
+      poortmansResult,
+      isPediatricSlaughterMode: useSlaughterMode,
+      boneFormulaLabel: useSlaughterMode ? "Von Döbeln (modificada por Rocha, 1975)" : "Ecuación de Rocha",
+      muscleFormulaLabel: useSlaughterMode ? "Poortmans et al. (2005)" : (useLeeFormula ? "Fórmula de Lee (2000)" : "Sustracción 4C"),
+      residualFormulaLabel: useSlaughterMode ? "Por Diferencia" : `Constante de Würch (${residualPctDefault}%)`,
+      missingFields4C
+    };
+  }
+
+  const fatMassKg = p.bodyMass * fatPercent / 100;
+  const statureM = p.stature / 100;
+  const femM = p.femoral / 100;
+  const biestM = p.biestyloid / 100;
+  const rocha = CONSTANTES.MODELO_4C.ROCHA_1975;
+  const boneFactor = Math.pow(statureM, 2) * biestM * femM * rocha.MULTIPLICADOR;
+  const boneMassKg = Math.pow(boneFactor, rocha.EXPONENTE) * rocha.ESCALA;
+  const boneMassPercent = boneMassKg / p.bodyMass * 100;
+
+  if (useSlaughterMode) {
+    const muscleMassKg = poortmansResult!.muscleMassKg;
+    const muscleMassPercent = muscleMassKg / p.bodyMass * 100;
+    const residualMassKg = p.bodyMass - (fatMassKg + muscleMassKg + boneMassKg);
+    const residualMassPercent = residualMassKg / p.bodyMass * 100;
+    const fatRounded = Number(fatMassKg.toFixed(2));
+    const muscleRounded = Number(muscleMassKg.toFixed(2));
+    const boneRounded = Number(boneMassKg.toFixed(2));
+    const residualRounded = Number(residualMassKg.toFixed(2));
+    const fatPctRounded = Number(fatPercent.toFixed(1));
+    const musclePctRounded = Number(muscleMassPercent.toFixed(1));
+    const bonePctRounded = Number(boneMassPercent.toFixed(1));
+    const residualPctRounded = Number(residualMassPercent.toFixed(1));
+    const sumMassKg = Number((fatRounded + muscleRounded + boneRounded + residualRounded).toFixed(2));
+    const sumPercent = Number((fatPctRounded + musclePctRounded + bonePctRounded + residualPctRounded).toFixed(1));
+    const unexplainedKg = Number((p.bodyMass - sumMassKg).toFixed(2));
+    const unexplainedPercent = Number((100 - sumPercent).toFixed(1));
+    const outOfRangeMessage = residualMassKg <= 0 ? "Residual por diferencia ≤ 0 (valor fuera de rango)" : void 0;
+    return {
+      isComplete: true,
+      fatMassKg: fatRounded,
+      fatMassPercent: fatPctRounded,
+      muscleMassKg: muscleRounded,
+      muscleMassPercent: musclePctRounded,
+      boneMassKg: boneRounded,
+      boneMassPercent: bonePctRounded,
+      residualMassKg: residualRounded,
+      residualMassPercent: residualPctRounded,
       totalKg: p.bodyMass,
-      sumThreeSkinfolds: Number(sumThree.toFixed(1)),
-      sumSixSkinfolds: Number(sumSix.toFixed(1)),
-      sumEightSkinfolds: Number(sumEight.toFixed(1)),
+      sumMassKg,
+      sumPercent,
+      unexplainedKg,
+      unexplainedPercent,
+      unexplainedExceeded: Math.abs(unexplainedPercent) > CONSTANTES.MODELO_4C.LIMITE_SIN_EXPLICAR_PORC || residualMassKg <= 0,
+      sumThreeSkinfolds: sumThree,
+      sumSixSkinfolds: sumSix,
+      sumEightSkinfolds: sumEight,
       method: methodLabel,
       leeResult,
       useLeeFormula: false,
@@ -545,140 +822,202 @@ export function computeFourComponent(
       boneFormulaLabel: "Von Döbeln (modificada por Rocha, 1975)",
       muscleFormulaLabel: "Poortmans et al. (2005)",
       residualFormulaLabel: "Por Diferencia",
-      missingFields4C
+      missingFields4C: [],
+      outOfRangeMessage
     };
   }
-  const residualPercent = p.sex === "M" ? 24 : 21;
-  const residualMassKg = p.bodyMass > 0 ? p.bodyMass * residualPercent / 100 : 0;
-  const residualMassPercent = residualPercent;
+
+  const residualMassPercent = residualPctDefault;
+  const residualMassKg = p.bodyMass * residualMassPercent / 100;
   let muscleMassKg = 0;
   let muscleMassPercent = 0;
-  if (useLeeFormula && leeResult.isAvailable) {
+  if (useLeeFormula) {
     muscleMassKg = leeResult.muscleMassKg;
-    muscleMassPercent = leeResult.muscleMassPercent;
+    muscleMassPercent = muscleMassKg / p.bodyMass * 100;
     methodLabel += " · MME Lee (2000)";
-  } else if (fatPercent > 0 && boneMassPercent > 0) {
-    muscleMassPercent = Math.max(0, 100 - (fatPercent + boneMassPercent + residualMassPercent));
-    muscleMassKg = p.bodyMass > 0 ? p.bodyMass * muscleMassPercent / 100 : 0;
+  } else {
+    muscleMassPercent = 100 - (fatPercent + boneMassPercent + residualMassPercent);
+    muscleMassKg = p.bodyMass * muscleMassPercent / 100;
   }
+
+  const fatRounded = Number(fatMassKg.toFixed(2));
+  const muscleRounded = Number(muscleMassKg.toFixed(2));
+  const boneRounded = Number(boneMassKg.toFixed(2));
+  const residualRounded = Number(residualMassKg.toFixed(2));
+  const fatPctRounded = Number(fatPercent.toFixed(1));
+  const musclePctRounded = Number(muscleMassPercent.toFixed(1));
+  const bonePctRounded = Number(boneMassPercent.toFixed(1));
+  const residualPctRounded = Number(residualMassPercent.toFixed(1));
+  const sumMassKg = Number((fatRounded + muscleRounded + boneRounded + residualRounded).toFixed(2));
+  const sumPercent = Number((fatPctRounded + musclePctRounded + bonePctRounded + residualPctRounded).toFixed(1));
+  const unexplainedKg = Number((p.bodyMass - sumMassKg).toFixed(2));
+  const unexplainedPercent = Number((100 - sumPercent).toFixed(1));
+  const outOfRangeMessage = muscleMassKg <= 0 ? "Masa muscular ≤ 0 (valor fuera de rango)" : void 0;
+
   return {
-    fatMassKg: Number(fatMassKg.toFixed(2)),
-    fatMassPercent: Number(fatPercent.toFixed(1)),
-    muscleMassKg: Number(muscleMassKg.toFixed(2)),
-    muscleMassPercent: Number(muscleMassPercent.toFixed(1)),
-    boneMassKg: Number(boneMassKg.toFixed(2)),
-    boneMassPercent: Number(boneMassPercent.toFixed(1)),
-    residualMassKg: Number(residualMassKg.toFixed(2)),
-    residualMassPercent: Number(residualMassPercent.toFixed(1)),
+    isComplete: true,
+    fatMassKg: fatRounded,
+    fatMassPercent: fatPctRounded,
+    muscleMassKg: muscleRounded,
+    muscleMassPercent: musclePctRounded,
+    boneMassKg: boneRounded,
+    boneMassPercent: bonePctRounded,
+    residualMassKg: residualRounded,
+    residualMassPercent: residualPctRounded,
     totalKg: p.bodyMass,
-    sumThreeSkinfolds: Number(sumThree.toFixed(1)),
-    sumSixSkinfolds: Number(sumSix.toFixed(1)),
-    sumEightSkinfolds: Number(sumEight.toFixed(1)),
+    sumMassKg,
+    sumPercent,
+    unexplainedKg,
+    unexplainedPercent,
+    unexplainedExceeded: Math.abs(unexplainedPercent) > CONSTANTES.MODELO_4C.LIMITE_SIN_EXPLICAR_PORC,
+    sumThreeSkinfolds: sumThree,
+    sumSixSkinfolds: sumSix,
+    sumEightSkinfolds: sumEight,
     method: methodLabel,
     leeResult,
     useLeeFormula,
     isPediatricSlaughterMode: false,
     boneFormulaLabel: "Ecuación de Rocha",
-    muscleFormulaLabel: useLeeFormula && leeResult.isAvailable ? "Fórmula de Lee (2000)" : "Sustracción 4C",
-    residualFormulaLabel: `Constante de Würch (${p.sex === "F" ? "21%" : "24%"})`,
-    missingFields4C
+    muscleFormulaLabel: useLeeFormula ? "Fórmula de Lee (2000)" : "Sustracción 4C",
+    residualFormulaLabel: `Constante de Würch (${residualPctDefault}%)`,
+    missingFields4C: [],
+    outOfRangeMessage
   };
 }
 /**
-* Constantes y cálculo de Fraccionamiento de 5 Componentes de Kerr (1988)
-* Basado en el Phantom unisex de Ross & Drinkwater (1974 / 1988)
+* Constantes y cálculo de Fraccionamiento de 5 Componentes de Kerr (1988) — función ft
+* Basado en el Phantom unisex de Ross & Drinkwater (1974) / Kerr (1988)
+* - Por defecto NO aplica ajuste forzado al peso (muestra masas sin ajustar y error de cierre).
+* - Si falta cualquiera de las 22 medidas obligatorias o es NaN/0/negativo: isComplete: false y no calcula resultados parciales.
 */
-export function computeFiveComponent(p: IsakProfile): FiveComponentCalcResult {
-  if (!p.bodyMass || !p.stature || p.bodyMass <= 0 || p.stature <= 0) return {
-    adiposeMassKg: 0,
-    adiposeMassPercent: 0,
-    muscleMassKg: 0,
-    muscleMassPercent: 0,
-    boneMassKg: 0,
-    boneMassPercent: 0,
-    residualMassKg: 0,
-    residualMassPercent: 0,
-    skinMassKg: 0,
-    skinMassPercent: 0,
-    rawAdiposeKg: 0,
-    rawMuscleKg: 0,
-    rawBoneKg: 0,
-    rawResidualKg: 0,
-    rawSkinKg: 0,
-    rawTotalKg: 0,
-    muscleToBoneRatio: 0,
-    adiposeToMuscleRatio: 0,
-    muscleToAdiposeRatio: 0,
-    bodySurfaceArea: 0,
-    differenceKg: 0
-  };
-  const heightRatio = 170.18 / p.stature;
-  const sAdip = (p.triceps || 0) + (p.subscapular || 0) + (p.supraspinale || 0) + (p.abdominal || 0) + (p.frontThigh || 0) + (p.medialCalf || 0);
-  const zAdipose = (sAdip * heightRatio - 116.41) / 34.79;
-  const rawAdiposeKg = Math.max(.5, (zAdipose * 5.85 + 25.6) / Math.pow(heightRatio, 3));
+export function computeFiveComponent(
+  p: IsakProfile,
+  normalizeToWeight = false
+): FiveComponentCalcResult {
   const kerrMissing: string[] = [];
-  if (!p.triceps) kerrMissing.push("Tríceps");
-  if (!p.subscapular) kerrMissing.push("Subescapular");
-  if (!p.supraspinale) kerrMissing.push("Supraespinal");
-  if (!p.abdominal) kerrMissing.push("Abdominal");
-  if (!p.frontThigh) kerrMissing.push("Muslo frontal");
-  if (!p.medialCalf) kerrMissing.push("Pantorrilla medial");
-  if (!p.headGirth) kerrMissing.push("Perímetro Cabeza");
-  if (!p.armRelaxedGirth) kerrMissing.push("Perímetro Brazo relajado");
-  if (!p.forearmGirth) kerrMissing.push("Perímetro Antebrazo");
-  if (!p.thighGlutealGirth && !p.thighMidGirth) kerrMissing.push("Perímetro Muslo (1 cm glúteo)");
-  if (!p.calfGirth) kerrMissing.push("Perímetro Pantorrilla");
-  if (!p.chestGirth) kerrMissing.push("Perímetro Tórax");
-  if (!p.waistGirth) kerrMissing.push("Perímetro Cintura");
-  if (!p.biacromial) kerrMissing.push("Diámetro Biacromial");
-  if (!p.biiliocristal) kerrMissing.push("Diámetro Biiliocristal");
-  if (!p.humeral) kerrMissing.push("Diámetro Humeral");
-  if (!p.femoral) kerrMissing.push("Diámetro Femoral");
-  if (!p.transverseChest) kerrMissing.push("Diámetro Tórax transverso");
-  if (!p.apChest) kerrMissing.push("Diámetro Tórax A-P");
-  if (!p.sittingHeight) kerrMissing.push("Estatura Sentado (estimada al 52% si falta)");
+  if (!isValidPositive(p.bodyMass)) kerrMissing.push("Masa Corporal");
+  if (!isValidPositive(p.stature)) kerrMissing.push("Estatura");
+  if (!isValidPositive(p.sittingHeight)) kerrMissing.push("Talla Sentado");
+  if (!isValidPositive(p.triceps)) kerrMissing.push("Pliegue Tríceps");
+  if (!isValidPositive(p.subscapular)) kerrMissing.push("Pliegue Subescapular");
+  if (!isValidPositive(p.supraspinale)) kerrMissing.push("Pliegue Supraespinal");
+  if (!isValidPositive(p.abdominal)) kerrMissing.push("Pliegue Abdominal");
+  if (!isValidPositive(p.frontThigh)) kerrMissing.push("Pliegue Muslo frontal");
+  if (!isValidPositive(p.medialCalf)) kerrMissing.push("Pliegue Pantorrilla medial");
+  if (!isValidPositive(p.headGirth)) kerrMissing.push("Perímetro Cabeza");
+  if (!isValidPositive(p.armRelaxedGirth)) kerrMissing.push("Perímetro Brazo relajado");
+  if (!isValidPositive(p.forearmGirth)) kerrMissing.push("Perímetro Antebrazo");
+  if (!isValidPositive(p.chestGirth)) kerrMissing.push("Perímetro Tórax");
+  if (!isValidPositive(p.waistGirth)) kerrMissing.push("Perímetro Cintura");
+  if (!isValidPositive(p.thighGlutealGirth)) kerrMissing.push("Perímetro Muslo (1 cm glúteo)");
+  if (!isValidPositive(p.calfGirth)) kerrMissing.push("Perímetro Pantorrilla");
+  if (!isValidPositive(p.biacromial)) kerrMissing.push("Diámetro Biacromial");
+  if (!isValidPositive(p.biiliocristal)) kerrMissing.push("Diámetro Biiliocristal");
+  if (!isValidPositive(p.transverseChest)) kerrMissing.push("Diámetro Tórax transverso");
+  if (!isValidPositive(p.apChest)) kerrMissing.push("Diámetro Tórax antero-posterior");
+  if (!isValidPositive(p.humeral)) kerrMissing.push("Diámetro Húmero");
+  if (!isValidPositive(p.femoral)) kerrMissing.push("Diámetro Fémur");
+
+  if (kerrMissing.length > 0) {
+    return {
+      adiposeMassKg: 0,
+      adiposeMassPercent: 0,
+      muscleMassKg: 0,
+      muscleMassPercent: 0,
+      boneMassKg: 0,
+      boneMassPercent: 0,
+      residualMassKg: 0,
+      residualMassPercent: 0,
+      skinMassKg: 0,
+      skinMassPercent: 0,
+      rawAdiposeKg: 0,
+      rawMuscleKg: 0,
+      rawBoneKg: 0,
+      rawResidualKg: 0,
+      rawSkinKg: 0,
+      rawTotalKg: 0,
+      muscleToBoneRatio: 0,
+      adiposeToMuscleRatio: 0,
+      muscleToAdiposeRatio: 0,
+      bodySurfaceArea: 0,
+      differenceKg: 0,
+      closureErrorPercent: 0,
+      closureExceeded: false,
+      isNormalizedToWeight: normalizeToWeight,
+      isComplete: false,
+      missingFields: kerrMissing
+    };
+  }
+
+  const K = CONSTANTES.KERR_1988;
+  const PH = CONSTANTES.PHANTOM;
+  const heightRatio = PH.ESTATURA_CM / p.stature;
   const pi = Math.PI;
-  const pArc = (p.armRelaxedGirth || 0) - pi * (p.triceps || 0) / 10;
-  const pFa = p.forearmGirth || 0;
-  const pThc = (p.thighGlutealGirth && p.thighGlutealGirth > 0 ? p.thighGlutealGirth : p.thighMidGirth || 0) - pi * (p.frontThigh || 0) / 10;
-  const pMcc = (p.calfGirth || 0) - pi * (p.medialCalf || 0) / 10;
-  const pChc = (p.chestGirth || 0) - pi * (p.subscapular || 0) / 10;
+
+  const sAdip = p.triceps + p.subscapular + p.supraspinale + p.abdominal + p.frontThigh + p.medialCalf;
+  const zAdipose = (sAdip * heightRatio - K.ADIPOSA.PHANTOM_MEDIA) / K.ADIPOSA.PHANTOM_DE;
+  const rawAdiposeKg = (zAdipose * K.ADIPOSA.PENDIENTE_MASA + K.ADIPOSA.INTERCEPTO_MASA) / Math.pow(heightRatio, 3);
+
+  const pArc = p.armRelaxedGirth - pi * p.triceps / 10;
+  const pFa = p.forearmGirth;
+  const pThc = p.thighGlutealGirth - pi * p.frontThigh / 10;
+  const pMcc = p.calfGirth - pi * p.medialCalf / 10;
+  const pChc = p.chestGirth - pi * p.subscapular / 10;
   const sMus = pArc + pFa + pThc + pMcc + pChc;
-  const zMuscle = (sMus * heightRatio - 207.21) / 13.74;
-  const rawMuscleKg = Math.max(1, (zMuscle * 5.4 + 24.5) / Math.pow(heightRatio, 3));
-  const zBoneHead = (p.headGirth - 56) / 1.44;
-  const rawHeadBoneKg = Math.max(.1, zBoneHead * .18 + 1.2);
+  const zMuscle = (sMus * heightRatio - K.MUSCULAR.PHANTOM_MEDIA) / K.MUSCULAR.PHANTOM_DE;
+  const rawMuscleKg = (zMuscle * K.MUSCULAR.PENDIENTE_MASA + K.MUSCULAR.INTERCEPTO_MASA) / Math.pow(heightRatio, 3);
+
+  // Hueso cabeza sin escalamiento por estatura (d = 0)
+  const zBoneHead = (p.headGirth - K.OSEA_CABEZA.PHANTOM_MEDIA) / K.OSEA_CABEZA.PHANTOM_DE;
+  const rawHeadBoneKg = zBoneHead * K.OSEA_CABEZA.PENDIENTE_MASA + K.OSEA_CABEZA.INTERCEPTO_MASA;
+
   const sBoneBody = p.biacromial + p.biiliocristal + 2 * p.humeral + 2 * p.femoral;
-  const zBoneBody = (sBoneBody * heightRatio - 98.88) / 5.33;
-  const rawBodyBoneKg = Math.max(.3, (zBoneBody * 1.34 + 6.7) / Math.pow(heightRatio, 3));
-  const rawBoneKg = Math.max(.5, rawHeadBoneKg + rawBodyBoneKg);
+  const zBoneBody = (sBoneBody * heightRatio - K.OSEA_CUERPO.PHANTOM_MEDIA) / K.OSEA_CUERPO.PHANTOM_DE;
+  const rawBodyBoneKg = (zBoneBody * K.OSEA_CUERPO.PENDIENTE_MASA + K.OSEA_CUERPO.INTERCEPTO_MASA) / Math.pow(heightRatio, 3);
+  const rawBoneKg = rawHeadBoneKg + rawBodyBoneKg;
   const zBone = zBoneBody;
-  const sittingRatio = 89.92 / (p.sittingHeight && p.sittingHeight > 0 ? p.sittingHeight : Number((p.stature * .52).toFixed(1)));
-  const dApch = p.apChest || 0;
-  const dTrch = p.transverseChest || 0;
-  const pWc = (p.waistGirth || 0) - pi * (p.abdominal || 0) / 10;
-  const sRes = dApch + dTrch + pWc;
-  const zResidual = (sRes * sittingRatio - 109.35) / 7.08;
-  const rawResidualKg = Math.max(.5, (zResidual * 1.24 + 6.1) / Math.pow(sittingRatio, 3));
+
+  const sittingRatio = PH.TALLA_SENTADO_CM / p.sittingHeight;
+  const pWc = p.waistGirth - pi * p.abdominal / 10;
+  const sRes = p.apChest + p.transverseChest + pWc;
+  const zResidual = (sRes * sittingRatio - K.RESIDUAL.PHANTOM_MEDIA) / K.RESIDUAL.PHANTOM_DE;
+  const rawResidualKg = (zResidual * K.RESIDUAL.PENDIENTE_MASA + K.RESIDUAL.INTERCEPTO_MASA) / Math.pow(sittingRatio, 3);
+
   const effectiveAge = getEffectiveChronologicalAge(p);
-  const age = effectiveAge > 0 ? effectiveAge : 25;
-  let csa = 70.691;
-  if (age >= 12) csa = p.sex === "M" ? 68.308 : 73.704;else csa = 70.691;
-  const sa = csa * Math.pow(p.bodyMass, .425) * Math.pow(p.stature, .725) / 1e4;
-  const tsk = p.sex === "M" ? 2.07 : 1.96;
-  const rawSkinKg = Math.max(.1, sa * tsk * 1.05);
+  const csaBySex = p.sex === "M" ? K.PIEL.CSA_HOMBRE_MAYOR_12 : K.PIEL.CSA_MUJER_MAYOR_12;
+  const csa = isValidPositive(effectiveAge) && effectiveAge < K.PIEL.EDAD_CORTE_CSA ? K.PIEL.CSA_MENOR_12 : csaBySex;
+  const sa = csa * Math.pow(p.bodyMass, K.PIEL.EXP_PESO_BSA) * Math.pow(p.stature, K.PIEL.EXP_ESTATURA_BSA) / K.PIEL.DIVISOR_BSA;
+  const tsk = p.sex === "M" ? K.PIEL.ESPESOR_HOMBRE_MM : K.PIEL.ESPESOR_MUJER_MM;
+  const rawSkinKg = sa * tsk * K.PIEL.DENSIDAD_PIEL;
+
+  const outOfRangeTissues: string[] = [];
+  if (!Number.isFinite(rawAdiposeKg) || rawAdiposeKg <= 0) outOfRangeTissues.push("Masa Adiposa");
+  if (!Number.isFinite(rawMuscleKg) || rawMuscleKg <= 0) outOfRangeTissues.push("Masa Muscular");
+  if (!Number.isFinite(rawHeadBoneKg) || rawHeadBoneKg <= 0) outOfRangeTissues.push("Masa Ósea Cabeza");
+  if (!Number.isFinite(rawBodyBoneKg) || rawBodyBoneKg <= 0) outOfRangeTissues.push("Masa Ósea Cuerpo");
+  if (!Number.isFinite(rawResidualKg) || rawResidualKg <= 0) outOfRangeTissues.push("Masa Residual");
+  if (!Number.isFinite(rawSkinKg) || rawSkinKg <= 0) outOfRangeTissues.push("Masa de la Piel");
+
   const rawTotalKg = rawAdiposeKg + rawMuscleKg + rawBoneKg + rawResidualKg + rawSkinKg;
-  const factor = p.bodyMass / rawTotalKg;
+  const differenceKg = rawTotalKg - p.bodyMass;
+  const closureErrorPercent = (differenceKg / p.bodyMass) * 100;
+  const closureExceeded = Math.abs(closureErrorPercent) > K.LIMITE_ERROR_CIERRE_PORC;
+  const factor = normalizeToWeight && rawTotalKg > 0 ? p.bodyMass / rawTotalKg : 1;
+
   const adiposeMassKg = rawAdiposeKg * factor;
   const muscleMassKg = rawMuscleKg * factor;
   const boneMassKg = rawBoneKg * factor;
   const residualMassKg = rawResidualKg * factor;
   const skinMassKg = rawSkinKg * factor;
-  const muscleToBoneRatio = boneMassKg > 0 ? muscleMassKg / boneMassKg : 0;
-  const adiposeToMuscleRatio = muscleMassKg > 0 ? adiposeMassKg / muscleMassKg : 0;
-  const muscleToAdiposeRatio = adiposeMassKg > 0 ? muscleMassKg / adiposeMassKg : 0;
-  const muscleCeiling = p.sex === "F" ? 4.7 : 5.2;
+  const headBoneMassKg = rawHeadBoneKg * factor;
+  const bodyBoneMassKg = rawBodyBoneKg * factor;
+
+  const muscleToBoneRatio = boneMassKg !== 0 ? muscleMassKg / boneMassKg : 0;
+  const adiposeToMuscleRatio = muscleMassKg !== 0 ? adiposeMassKg / muscleMassKg : 0;
+  const muscleToAdiposeRatio = adiposeMassKg !== 0 ? muscleMassKg / adiposeMassKg : 0;
+  const muscleCeiling = p.sex === "F" ? CONSTANTES.IMO_HOLWAY.TECHO_MUJERES : CONSTANTES.IMO_HOLWAY.TECHO_HOMBRES;
   const maxPotentialMuscleKg = boneMassKg > 0 ? Number((boneMassKg * muscleCeiling).toFixed(2)) : 0;
+
   return {
     adiposeMassKg: Number(adiposeMassKg.toFixed(2)),
     adiposeMassPercent: Number((adiposeMassKg / p.bodyMass * 100).toFixed(1)),
@@ -700,7 +1039,12 @@ export function computeFiveComponent(p: IsakProfile): FiveComponentCalcResult {
     adiposeToMuscleRatio: Number(adiposeToMuscleRatio.toFixed(2)),
     muscleToAdiposeRatio: Number(muscleToAdiposeRatio.toFixed(2)),
     bodySurfaceArea: Number(sa.toFixed(3)),
-    differenceKg: Number((rawTotalKg - p.bodyMass).toFixed(2)),
+    differenceKg: Number(differenceKg.toFixed(2)),
+    closureErrorPercent: Number(closureErrorPercent.toFixed(2)),
+    closureExceeded,
+    isNormalizedToWeight: normalizeToWeight,
+    adjustmentFactor: rawTotalKg > 0 ? Number((p.bodyMass / rawTotalKg).toFixed(4)) : void 0,
+    outOfRangeTissues,
     skinThickness: tsk,
     csaConstant: csa,
     zAdipose: Number(zAdipose.toFixed(2)),
@@ -711,16 +1055,16 @@ export function computeFiveComponent(p: IsakProfile): FiveComponentCalcResult {
     zBoneBody: Number(zBoneBody.toFixed(2)),
     rawHeadBoneKg: Number(rawHeadBoneKg.toFixed(2)),
     rawBodyBoneKg: Number(rawBodyBoneKg.toFixed(2)),
-    headBoneMassKg: Number((rawHeadBoneKg * factor).toFixed(2)),
-    bodyBoneMassKg: Number((rawBodyBoneKg * factor).toFixed(2)),
+    headBoneMassKg: Number(headBoneMassKg.toFixed(2)),
+    bodyBoneMassKg: Number(bodyBoneMassKg.toFixed(2)),
     sAdip: Number(sAdip.toFixed(1)),
     sMus: Number(sMus.toFixed(1)),
     sBoneBody: Number(sBoneBody.toFixed(1)),
     sRes: Number(sRes.toFixed(1)),
     muscleCeiling,
     maxPotentialMuscleKg,
-    isComplete: kerrMissing.length === 0,
-    missingFields: kerrMissing
+    isComplete: true,
+    missingFields: []
   };
 }
 /**
@@ -770,17 +1114,18 @@ export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
   let meso = .858 * dh + .601 * df + .188 * bc + .161 * pnc - stature * .131 + 4.5;
   meso = Math.max(.1, meso);
   const hwr = stature / Math.cbrt(p.bodyMass);
+  const S = CONSTANTES.SOMATOTIPO;
   let ecto = .1;
-  let ipCondition = "< 38.28";
-  if (hwr >= 40.75) {
+  let ipCondition = `< ${S.UMBRAL_ECTO_BAJO_HWR}`;
+  if (hwr >= S.UMBRAL_ECTO_ALTO_HWR) {
     ecto = hwr * .732 - 28.58;
-    ipCondition = ">= 40.75";
-  } else if (hwr >= 38.28) {
+    ipCondition = `>= ${S.UMBRAL_ECTO_ALTO_HWR}`;
+  } else if (hwr >= S.UMBRAL_ECTO_BAJO_HWR) {
     ecto = hwr * .463 - 17.63;
-    ipCondition = "38.28 - 40.75";
+    ipCondition = `${S.UMBRAL_ECTO_BAJO_HWR} - ${S.UMBRAL_ECTO_ALTO_HWR}`;
   } else {
     ecto = .1;
-    ipCondition = "< 38.28";
+    ipCondition = `< ${S.UMBRAL_ECTO_BAJO_HWR}`;
   }
   ecto = Math.max(.1, ecto);
   const x = ecto - endo;
@@ -788,13 +1133,14 @@ export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
   const endomorphy = Number(endo.toFixed(1));
   const mesomorphy = Number(meso.toFixed(1));
   const ectomorphy = Number(ecto.toFixed(1));
+  // Categoría Central con valores SIN redondear: diferencia máxima <= 1.0 unidad
+  const maxRaw = Math.max(endo, meso, ecto);
+  const minRaw = Math.min(endo, meso, ecto);
   const endoT = Math.round(endomorphy * 10);
   const mesoT = Math.round(mesomorphy * 10);
   const ectoT = Math.round(ectomorphy * 10);
-  const maxT = Math.max(endoT, mesoT, ectoT);
-  const minT = Math.min(endoT, mesoT, ectoT);
   let classification = "Central";
-  if (maxT - minT <= 5) classification = "Central";else if (Math.abs(endoT - mesoT) <= 5 && ectoT < endoT && ectoT < mesoT) classification = "Endomorfo – Mesomorfo";else if (Math.abs(ectoT - mesoT) <= 5 && endoT < ectoT && endoT < mesoT) classification = "Mesomorfo – Ectomorfo";else if (Math.abs(endoT - ectoT) <= 5 && mesoT < endoT && mesoT < ectoT) classification = "Endomorfo – Ectomorfo";else if (mesoT > endoT && mesoT > ectoT) {
+  if (maxRaw - minRaw <= S.TOLERANCIA_CENTRAL) classification = "Central";else if (Math.abs(endoT - mesoT) <= 5 && ectoT < endoT && ectoT < mesoT) classification = "Endomorfo – Mesomorfo";else if (Math.abs(ectoT - mesoT) <= 5 && endoT < ectoT && endoT < mesoT) classification = "Mesomorfo – Ectomorfo";else if (Math.abs(endoT - ectoT) <= 5 && mesoT < endoT && mesoT < ectoT) classification = "Endomorfo – Ectomorfo";else if (mesoT > endoT && mesoT > ectoT) {
     if (Math.abs(endoT - ectoT) <= 5) classification = "Mesomorfo balanceado";else if (endoT > ectoT) classification = "Endo-Mesomorfo";else classification = "Ecto-Mesomorfo";
   } else if (endoT > mesoT && endoT > ectoT) {
     if (Math.abs(mesoT - ectoT) <= 5) classification = "Endomorfo balanceado";else if (mesoT > ectoT) classification = "Meso-Endomorfo";else classification = "Ecto-Endomorfo";
@@ -1939,30 +2285,30 @@ export function computeFatFormulas(
   slaughterEthnicity: SlaughterEthnicity = "white",
   slaughterMaturation: SlaughterMaturationStage = "auto"
 ): FatFormulaResult[] {
-  const mass = p.bodyMass > 0 ? p.bodyMass : 0;
+  const E = CONSTANTES.ECUACIONES_GRASA;
+  const mass = isValidPositive(p.bodyMass) ? p.bodyMass : 0;
   const effectiveAge = getEffectiveChronologicalAge(p);
-  const age = effectiveAge > 0 ? effectiveAge : 25;
-  const hasExplicitAge = effectiveAge > 0;
+  const hasExplicitAge = isValidPositive(effectiveAge);
   const isMale = p.sex === "M";
-  const iliacCrestVal = p.iliacCrest || 0;
-  const durninSkinfolds = [{
-    name: "Tríceps",
-    val: p.triceps
-  }, {
-    name: "Bíceps",
-    val: p.biceps
-  }, {
-    name: "Subescapular",
-    val: p.subscapular
-  }, {
-    name: "Cresta ilíaca",
-    val: iliacCrestVal
-  }];
-  const durninAvailable = durninSkinfolds.every(s => s.val > 0) && mass > 0;
+  const iliacCrestVal = isValidPositive(p.iliacCrest) ? p.iliacCrest : 0;
+
+  // 1. Durnin & Womersley (1974): 16-72 años (requiere edad real para coeficientes c y m)
+  const durninSkinfolds = [
+    { name: "Tríceps", val: p.triceps },
+    { name: "Bíceps", val: p.biceps },
+    { name: "Subescapular", val: p.subscapular },
+    { name: "Cresta ilíaca", val: iliacCrestVal }
+  ];
+  const durninApplicable = !hasExplicitAge || (effectiveAge >= E.DURNIN_WOMERSLEY_1974.EDAD_MIN && effectiveAge <= E.DURNIN_WOMERSLEY_1974.EDAD_MAX);
+  const durninMissingList = durninSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) durninMissingList.push("Masa Corporal");
+  if (!hasExplicitAge) durninMissingList.push("Edad (sin asumir 25 años)");
+  const durninAvailable = durninApplicable && durninMissingList.length === 0;
   let durninDensity = 0;
   let durninPercent = 0;
   let durninKg = 0;
   if (durninAvailable) {
+    const age = effectiveAge;
     const sum4 = p.triceps + p.biceps + p.subscapular + iliacCrestVal;
     const logSum = Math.log10(Math.max(1, sum4));
     let c = 1.1631;
@@ -2002,82 +2348,63 @@ export function computeFatFormulas(
     }
     durninDensity = c - m * logSum;
     durninPercent = 495 / durninDensity - 450;
-    durninPercent = Math.max(3, Math.min(55, durninPercent));
     durninKg = mass * durninPercent / 100;
   }
-  const sloanSkinfolds = isMale ? [{
-    name: "Muslo anterior",
-    val: p.frontThigh
-  }, {
-    name: "Subescapular",
-    val: p.subscapular
-  }] : [{
-    name: "Cresta ilíaca",
-    val: iliacCrestVal
-  }, {
-    name: "Tríceps",
-    val: p.triceps
-  }];
-  const sloanAvailable = sloanSkinfolds.every(s => s.val > 0) && mass > 0;
+
+  // 2. Sloan, Burt & Blyth (1962/1967): hombres 18-26, mujeres 17-25
+  const sloanSkinfolds = isMale
+    ? [{ name: "Muslo anterior", val: p.frontThigh }, { name: "Subescapular", val: p.subscapular }]
+    : [{ name: "Cresta ilíaca", val: iliacCrestVal }, { name: "Tríceps", val: p.triceps }];
+  const sloanMinAge = isMale ? E.SLOAN_1962_1967.HOMBRES_MIN : E.SLOAN_1962_1967.MUJERES_MIN;
+  const sloanMaxAge = isMale ? E.SLOAN_1962_1967.HOMBRES_MAX : E.SLOAN_1962_1967.MUJERES_MAX;
+  const sloanApplicable = !hasExplicitAge || (effectiveAge >= sloanMinAge && effectiveAge <= sloanMaxAge);
+  const sloanMissingList = sloanSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) sloanMissingList.push("Masa Corporal");
+  const sloanAvailable = sloanApplicable && sloanMissingList.length === 0;
   let sloanDensity = 0;
   let sloanPercent = 0;
   let sloanKg = 0;
   if (sloanAvailable) {
-    if (isMale) sloanDensity = 1.1043 - .001327 * p.frontThigh - .00131 * p.subscapular;else sloanDensity = 1.0764 - 81e-5 * iliacCrestVal - 88e-5 * p.triceps;
+    if (isMale) sloanDensity = 1.1043 - .001327 * p.frontThigh - .00131 * p.subscapular;
+    else sloanDensity = 1.0764 - 81e-5 * iliacCrestVal - 88e-5 * p.triceps;
     sloanPercent = 457 / sloanDensity - 414.2;
-    sloanPercent = Math.max(3, Math.min(55, sloanPercent));
     sloanKg = mass * sloanPercent / 100;
   }
-  const wilmoreSkinfolds = isMale ? [{
-    name: "Abdominal",
-    val: p.abdominal
-  }, {
-    name: "Muslo anterior",
-    val: p.frontThigh
-  }] : [{
-    name: "Subescapular",
-    val: p.subscapular
-  }, {
-    name: "Tríceps",
-    val: p.triceps
-  }, {
-    name: "Muslo anterior",
-    val: p.frontThigh
-  }];
-  const wilmoreAvailable = wilmoreSkinfolds.every(s => s.val > 0) && mass > 0;
+
+  // 3. Wilmore & Behnke (1969/1970): hombres 18-29, mujeres 17-38
+  const wilmoreSkinfolds = isMale
+    ? [{ name: "Abdominal", val: p.abdominal }, { name: "Muslo anterior", val: p.frontThigh }]
+    : [{ name: "Subescapular", val: p.subscapular }, { name: "Tríceps", val: p.triceps }, { name: "Muslo anterior", val: p.frontThigh }];
+  const wilmoreMinAge = isMale ? E.WILMORE_BEHNKE_1969_1970.HOMBRES_MIN : E.WILMORE_BEHNKE_1969_1970.MUJERES_MIN;
+  const wilmoreMaxAge = isMale ? E.WILMORE_BEHNKE_1969_1970.HOMBRES_MAX : E.WILMORE_BEHNKE_1969_1970.MUJERES_MAX;
+  const wilmoreApplicable = !hasExplicitAge || (effectiveAge >= wilmoreMinAge && effectiveAge <= wilmoreMaxAge);
+  const wilmoreMissingList = wilmoreSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) wilmoreMissingList.push("Masa Corporal");
+  const wilmoreAvailable = wilmoreApplicable && wilmoreMissingList.length === 0;
   let wilmoreDensity = 0;
   let wilmorePercent = 0;
   let wilmoreKg = 0;
   if (wilmoreAvailable) {
-    if (isMale) wilmoreDensity = 1.08543 - 886e-6 * p.abdominal - 4e-4 * p.frontThigh;else wilmoreDensity = 1.06234 - 68e-5 * p.subscapular - 39e-5 * p.triceps - 25e-5 * p.frontThigh;
+    if (isMale) wilmoreDensity = 1.08543 - 886e-6 * p.abdominal - 4e-4 * p.frontThigh;
+    else wilmoreDensity = 1.06234 - 68e-5 * p.subscapular - 39e-5 * p.triceps - 25e-5 * p.frontThigh;
     wilmorePercent = 495 / wilmoreDensity - 450;
-    wilmorePercent = Math.max(3, Math.min(55, wilmorePercent));
     wilmoreKg = mass * wilmorePercent / 100;
   }
-  const jpSkinfolds = isMale ? [{
-    name: "Pectoral",
-    val: p.pectoral
-  }, {
-    name: "Abdominal",
-    val: p.abdominal
-  }, {
-    name: "Muslo anterior",
-    val: p.frontThigh
-  }] : [{
-    name: "Tríceps",
-    val: p.triceps
-  }, {
-    name: "Cresta ilíaca",
-    val: iliacCrestVal
-  }, {
-    name: "Muslo anterior",
-    val: p.frontThigh
-  }];
-  const jpAvailable = jpSkinfolds.every(s => s.val > 0) && mass > 0;
+
+  // 4. Jackson & Pollock (1978/1980): 18-61 años (requiere edad real en la ecuación)
+  const jpSkinfolds = isMale
+    ? [{ name: "Pectoral", val: p.pectoral }, { name: "Abdominal", val: p.abdominal }, { name: "Muslo anterior", val: p.frontThigh }]
+    : [{ name: "Tríceps", val: p.triceps }, { name: "Cresta ilíaca", val: iliacCrestVal }, { name: "Muslo anterior", val: p.frontThigh }];
+  const jpApplicable = !hasExplicitAge || (effectiveAge >= E.JACKSON_POLLOCK_1978_1980.EDAD_MIN && effectiveAge <= E.JACKSON_POLLOCK_1978_1980.EDAD_MAX);
+  const jpMissingList = jpSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) jpMissingList.push("Masa Corporal");
+  if (!hasExplicitAge) jpMissingList.push("Edad (sin asumir 25 años)");
+  const jpAvailable = jpApplicable && jpMissingList.length === 0;
   let jpDensity = 0;
   let jpPercent = 0;
   let jpKg = 0;
   if (jpAvailable) {
+    const age = effectiveAge;
     if (isMale) {
       const sum3 = p.pectoral + p.abdominal + p.frontThigh;
       jpDensity = 1.10938 - 8267e-7 * sum3 + 16e-7 * Math.pow(sum3, 2) - 2574e-7 * age;
@@ -2086,47 +2413,35 @@ export function computeFatFormulas(
       jpDensity = 1.0994921 - 9929e-7 * sum3 + 23e-7 * Math.pow(sum3, 2) - 1392e-7 * age;
     }
     jpPercent = 495 / jpDensity - 450;
-    jpPercent = Math.max(3, Math.min(55, jpPercent));
     jpKg = mass * jpPercent / 100;
   }
+
+  // 5. Lewis (1978): solo mujeres
   const lewisApplicable = !isMale;
-  const lewisSkinfolds = [{
-    name: "Tríceps",
-    val: p.triceps
-  }, {
-    name: "Subescapular",
-    val: p.subscapular
-  }];
-  const lewisAvailable = lewisApplicable && lewisSkinfolds.every(s => s.val > 0) && mass > 0;
+  const lewisSkinfolds = [
+    { name: "Tríceps", val: p.triceps },
+    { name: "Subescapular", val: p.subscapular }
+  ];
+  const lewisMissingList = lewisSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) lewisMissingList.push("Masa Corporal");
+  const lewisAvailable = lewisApplicable && lewisMissingList.length === 0;
   let lewisDensity = 0;
   let lewisPercent = 0;
   let lewisKg = 0;
   if (lewisAvailable) {
     lewisDensity = 1.087 - 89e-5 * p.triceps - 57e-5 * p.subscapular;
     lewisPercent = 495 / lewisDensity - 450;
-    lewisPercent = Math.max(3, Math.min(55, lewisPercent));
     lewisKg = mass * lewisPercent / 100;
   }
-  const thorlandSkinfolds = isMale ? [{
-    name: "Tríceps",
-    val: p.triceps
-  }, {
-    name: "Subescapular",
-    val: p.subscapular
-  }, {
-    name: "Axilar",
-    val: p.axillary
-  }] : [{
-    name: "Tríceps",
-    val: p.triceps
-  }, {
-    name: "Subescapular",
-    val: p.subscapular
-  }, {
-    name: "Cresta ilíaca",
-    val: iliacCrestVal
-  }];
-  const thorlandAvailable = thorlandSkinfolds.every(s => s.val > 0) && mass > 0;
+
+  // 6. Thorland (1984): 14-22 años
+  const thorlandSkinfolds = isMale
+    ? [{ name: "Tríceps", val: p.triceps }, { name: "Subescapular", val: p.subscapular }, { name: "Axilar", val: p.axillary }]
+    : [{ name: "Tríceps", val: p.triceps }, { name: "Subescapular", val: p.subscapular }, { name: "Cresta ilíaca", val: iliacCrestVal }];
+  const thorlandApplicable = !hasExplicitAge || (effectiveAge >= E.THORLAND_1984.EDAD_MIN && effectiveAge <= E.THORLAND_1984.EDAD_MAX);
+  const thorlandMissingList = thorlandSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) thorlandMissingList.push("Masa Corporal");
+  const thorlandAvailable = thorlandApplicable && thorlandMissingList.length === 0;
   let thorlandDensity = 0;
   let thorlandPercent = 0;
   let thorlandKg = 0;
@@ -2139,67 +2454,63 @@ export function computeFatFormulas(
       thorlandDensity = 1.0987 - .00122 * sum3 + 263e-8 * Math.pow(sum3, 2);
     }
     thorlandPercent = 495 / thorlandDensity - 450;
-    thorlandPercent = Math.max(3, Math.min(55, thorlandPercent));
     thorlandKg = mass * thorlandPercent / 100;
   }
+
+  // 7. Forsyth (1973): solo hombres
   const forsythApplicable = isMale;
-  const forsythSkinfolds = [{
-    name: "Subescapular",
-    val: p.subscapular
-  }, {
-    name: "Abdominal",
-    val: p.abdominal
-  }];
-  const forsythAvailable = forsythApplicable && forsythSkinfolds.every(s => s.val > 0) && mass > 0;
+  const forsythSkinfolds = [
+    { name: "Subescapular", val: p.subscapular },
+    { name: "Abdominal", val: p.abdominal }
+  ];
+  const forsythMissingList = forsythSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) forsythMissingList.push("Masa Corporal");
+  const forsythAvailable = forsythApplicable && forsythMissingList.length === 0;
   let forsythDensity = 0;
   let forsythPercent = 0;
   let forsythKg = 0;
   if (forsythAvailable) {
     forsythDensity = 1.103 - .00168 * p.subscapular - .00127 * p.abdominal;
     forsythPercent = 495 / forsythDensity - 450;
-    forsythPercent = Math.max(3, Math.min(55, forsythPercent));
     forsythKg = mass * forsythPercent / 100;
   }
-  const yuhaszSkinfolds = [{
-    name: "Tríceps",
-    val: p.triceps
-  }, {
-    name: "Subescapular",
-    val: p.subscapular
-  }, {
-    name: "Supraespinal",
-    val: p.supraspinale
-  }, {
-    name: "Abdominal",
-    val: p.abdominal
-  }, {
-    name: "Muslo anterior",
-    val: p.frontThigh
-  }, {
-    name: "Pantorrilla medial",
-    val: p.medialCalf
-  }];
-  const yuhaszAvailable = yuhaszSkinfolds.every(s => s.val > 0) && mass > 0;
+
+  // 8. Yuhasz (1962 / Carter)
+  const yuhaszSkinfolds = [
+    { name: "Tríceps", val: p.triceps },
+    { name: "Subescapular", val: p.subscapular },
+    { name: "Supraespinal", val: p.supraspinale },
+    { name: "Abdominal", val: p.abdominal },
+    { name: "Muslo anterior", val: p.frontThigh },
+    { name: "Pantorrilla medial", val: p.medialCalf }
+  ];
+  const yuhaszMissingList = yuhaszSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) yuhaszMissingList.push("Masa Corporal");
+  const yuhaszAvailable = yuhaszMissingList.length === 0;
   let yuhaszPercent = 0;
   let yuhaszKg = 0;
   if (yuhaszAvailable) {
     const sum6 = p.triceps + p.subscapular + p.supraspinale + p.abdominal + p.frontThigh + p.medialCalf;
-    if (isMale) yuhaszPercent = .1051 * sum6 + 2.585;else yuhaszPercent = .1548 * sum6 + 3.58;
-    yuhaszPercent = Math.max(3, Math.min(55, yuhaszPercent));
+    if (isMale) yuhaszPercent = .1051 * sum6 + 2.585;
+    else yuhaszPercent = .1548 * sum6 + 3.58;
     yuhaszKg = mass * yuhaszPercent / 100;
   }
-  const slaughterSkinfolds = [{
-    name: "Tríceps",
-    val: p.triceps
-  }, {
-    name: "Subescapular",
-    val: p.subscapular
-  }];
-  const slaughterAvailable = slaughterSkinfolds.every(s => s.val > 0) && mass > 0;
-  const sum2Slaughter = (p.triceps || 0) + (p.subscapular || 0);
+
+  // 9. Slaughter et al. (1988): 8-18 años
+  const slaughterSkinfolds = [
+    { name: "Tríceps", val: p.triceps },
+    { name: "Subescapular", val: p.subscapular }
+  ];
+  const sum2Slaughter = (isValidPositive(p.triceps) ? p.triceps : 0) + (isValidPositive(p.subscapular) ? p.subscapular : 0);
   const slaughterIsAbove35 = sum2Slaughter > 35;
   const slaughterInterceptInfo = computeSlaughterIntercept(slaughterEthnicity, effectiveAge, slaughterMaturation);
-  const slaughterAgeOutOfRange = hasExplicitAge && (effectiveAge < 8 || effectiveAge > 18);
+  const slaughterAgeOutOfRange = hasExplicitAge && (effectiveAge < E.SLAUGHTER_1988.EDAD_MIN || effectiveAge > E.SLAUGHTER_1988.EDAD_MAX);
+  const slaughterApplicable = !slaughterAgeOutOfRange;
+  const slaughterNeedsAgeForTanner = !hasExplicitAge && isMale && !slaughterIsAbove35 && slaughterMaturation === "auto";
+  const slaughterMissingList = slaughterSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) slaughterMissingList.push("Masa Corporal");
+  if (slaughterNeedsAgeForTanner) slaughterMissingList.push("Edad (o estadio Tanner)");
+  const slaughterAvailable = slaughterApplicable && slaughterMissingList.length === 0;
   let slaughterPercent = 0;
   let slaughterKg = 0;
   if (slaughterAvailable) {
@@ -2210,7 +2521,6 @@ export function computeFatFormulas(
     } else {
       slaughterPercent = 1.33 * sum2Slaughter - .013 * Math.pow(sum2Slaughter, 2) - 2.5;
     }
-    slaughterPercent = Math.max(3, Math.min(55, slaughterPercent));
     slaughterKg = mass * slaughterPercent / 100;
   }
   const slaughterEthnicityLabel = slaughterEthnicity === "black" ? "Etnia Negra" : "Etnia Blanca";
@@ -2218,22 +2528,26 @@ export function computeFatFormulas(
   if (!slaughterIsAbove35 && isMale) {
     slaughterNotes += ` · ${slaughterEthnicityLabel} · ${slaughterInterceptInfo.stageLabel} (${slaughterInterceptInfo.tannerLabel}) · I = ${slaughterInterceptInfo.intercept}`;
   }
-  if (!hasExplicitAge) slaughterNotes += " (Edad ref.: ≥ 14 a.)";
-  else if (slaughterAgeOutOfRange) slaughterNotes += " (Rango ref.: 8–18 años)";
+  if (!hasExplicitAge) slaughterNotes += " (Falta edad; rango válido 8–18 años)";
+  else if (slaughterAgeOutOfRange) slaughterNotes += " (Fuera de rango: solo 8–18 años)";
+
   return [{
     id: "durnin",
     name: "Durnin & Womersley",
     equationType: "Σ4 (Siri)",
     population: "Población general británica (16-72 años, sedentarios y activos, n=481)",
     caliper: "Harpenden",
-    notes: hasExplicitAge ? "Σ4: Tríceps, Bíceps, Subescapular, Cresta ilíaca" : "Σ4: Tríceps, Bíceps, Subescapular, Cresta ilíaca (Edad ref.: 25 a.)",
-    applicable: true,
+    notes: "Σ4: Tríceps, Bíceps, Subescapular, Cresta ilíaca",
+    applicable: durninApplicable,
+    reasonNotApplicable: !durninApplicable ? `Edad (${effectiveAge} años) fuera de rango aplicable (${E.DURNIN_WOMERSLEY_1974.EDAD_MIN}–${E.DURNIN_WOMERSLEY_1974.EDAD_MAX} años)` : void 0,
     bodyDensity: durninDensity > 0 ? Number(durninDensity.toFixed(4)) : void 0,
-    fatPercent: Number(durninPercent.toFixed(1)),
-    fatKg: Number(durninKg.toFixed(2)),
+    fatPercent: durninAvailable ? Number(durninPercent.toFixed(1)) : 0,
+    fatKg: durninAvailable ? Number(durninKg.toFixed(2)) : 0,
     skinfoldsRequired: ["Tríceps", "Bíceps", "Subescapular", "Cresta ilíaca"],
     isAvailable: durninAvailable,
-    missingSkinfolds: durninSkinfolds.filter(s => s.val <= 0).map(s => s.name)
+    missingSkinfolds: durninMissingList,
+    missingAge: !hasExplicitAge,
+    belowMinFatWarning: durninAvailable && durninPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "sloan",
     name: "Sloan, Burt & Blyth",
@@ -2241,13 +2555,15 @@ export function computeFatFormulas(
     population: "Jóvenes universitarios (varones 18-26 a., mujeres 17-25 a.)",
     caliper: "Harpenden",
     notes: isMale ? "Varones: Muslo anterior + Subescapular" : "Mujeres: Cresta ilíaca + Tríceps",
-    applicable: true,
+    applicable: sloanApplicable,
+    reasonNotApplicable: !sloanApplicable ? `Edad (${effectiveAge} años) fuera de rango aplicable (${sloanMinAge}–${sloanMaxAge} años para ${isMale ? "hombres" : "mujeres"})` : void 0,
     bodyDensity: sloanDensity > 0 ? Number(sloanDensity.toFixed(4)) : void 0,
-    fatPercent: Number(sloanPercent.toFixed(1)),
-    fatKg: Number(sloanKg.toFixed(2)),
+    fatPercent: sloanAvailable ? Number(sloanPercent.toFixed(1)) : 0,
+    fatKg: sloanAvailable ? Number(sloanKg.toFixed(2)) : 0,
     skinfoldsRequired: isMale ? ["Muslo anterior", "Subescapular"] : ["Cresta ilíaca", "Tríceps"],
     isAvailable: sloanAvailable,
-    missingSkinfolds: sloanSkinfolds.filter(s => s.val <= 0).map(s => s.name)
+    missingSkinfolds: sloanMissingList,
+    belowMinFatWarning: sloanAvailable && sloanPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "wilmore",
     name: "Wilmore & Behnke",
@@ -2255,27 +2571,32 @@ export function computeFatFormulas(
     population: "Adultos jóvenes estadounidenses (varones 18-29 a., mujeres 17-38 a.)",
     caliper: "Lange",
     notes: isMale ? "Varones: Abdominal + Muslo anterior" : "Mujeres: Subescapular + Tríceps + Muslo anterior",
-    applicable: true,
+    applicable: wilmoreApplicable,
+    reasonNotApplicable: !wilmoreApplicable ? `Edad (${effectiveAge} años) fuera de rango aplicable (${wilmoreMinAge}–${wilmoreMaxAge} años para ${isMale ? "hombres" : "mujeres"})` : void 0,
     bodyDensity: wilmoreDensity > 0 ? Number(wilmoreDensity.toFixed(4)) : void 0,
-    fatPercent: Number(wilmorePercent.toFixed(1)),
-    fatKg: Number(wilmoreKg.toFixed(2)),
+    fatPercent: wilmoreAvailable ? Number(wilmorePercent.toFixed(1)) : 0,
+    fatKg: wilmoreAvailable ? Number(wilmoreKg.toFixed(2)) : 0,
     skinfoldsRequired: isMale ? ["Abdominal", "Muslo anterior"] : ["Subescapular", "Tríceps", "Muslo anterior"],
     isAvailable: wilmoreAvailable,
-    missingSkinfolds: wilmoreSkinfolds.filter(s => s.val <= 0).map(s => s.name)
+    missingSkinfolds: wilmoreMissingList,
+    belowMinFatWarning: wilmoreAvailable && wilmorePercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "jackson",
     name: "Jackson & Pollock",
     equationType: "Siri",
     population: "Adultos caucásicos generales y físicamente activos (18-61 años)",
     caliper: "Lange (validado con Harpenden)",
-    notes: (isMale ? "Varones: Pectoral + Abdominal + Muslo anterior" : "Mujeres: Tríceps + Cresta ilíaca + Muslo anterior") + (hasExplicitAge ? "" : " (Edad ref.: 25 a.)"),
-    applicable: true,
+    notes: isMale ? "Varones: Pectoral + Abdominal + Muslo anterior" : "Mujeres: Tríceps + Cresta ilíaca + Muslo anterior",
+    applicable: jpApplicable,
+    reasonNotApplicable: !jpApplicable ? `Edad (${effectiveAge} años) fuera de rango aplicable (${E.JACKSON_POLLOCK_1978_1980.EDAD_MIN}–${E.JACKSON_POLLOCK_1978_1980.EDAD_MAX} años)` : void 0,
     bodyDensity: jpDensity > 0 ? Number(jpDensity.toFixed(4)) : void 0,
-    fatPercent: Number(jpPercent.toFixed(1)),
-    fatKg: Number(jpKg.toFixed(2)),
+    fatPercent: jpAvailable ? Number(jpPercent.toFixed(1)) : 0,
+    fatKg: jpAvailable ? Number(jpKg.toFixed(2)) : 0,
     skinfoldsRequired: isMale ? ["Pectoral", "Abdominal", "Muslo anterior"] : ["Tríceps", "Cresta ilíaca", "Muslo anterior"],
     isAvailable: jpAvailable,
-    missingSkinfolds: jpSkinfolds.filter(s => s.val <= 0).map(s => s.name)
+    missingSkinfolds: jpMissingList,
+    missingAge: !hasExplicitAge,
+    belowMinFatWarning: jpAvailable && jpPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "lewis",
     name: "Lewis",
@@ -2286,11 +2607,12 @@ export function computeFatFormulas(
     applicable: lewisApplicable,
     reasonNotApplicable: "Sólo aplica en mujeres",
     bodyDensity: lewisDensity > 0 ? Number(lewisDensity.toFixed(4)) : void 0,
-    fatPercent: Number(lewisPercent.toFixed(1)),
-    fatKg: Number(lewisKg.toFixed(2)),
+    fatPercent: lewisAvailable ? Number(lewisPercent.toFixed(1)) : 0,
+    fatKg: lewisAvailable ? Number(lewisKg.toFixed(2)) : 0,
     skinfoldsRequired: ["Tríceps", "Subescapular"],
     isAvailable: lewisAvailable,
-    missingSkinfolds: lewisSkinfolds.filter(s => s.val <= 0).map(s => s.name)
+    missingSkinfolds: lewisMissingList,
+    belowMinFatWarning: lewisAvailable && lewisPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "thorland",
     name: "Thorland",
@@ -2298,13 +2620,15 @@ export function computeFatFormulas(
     population: "Atletas adolescentes y jóvenes de competencia y élite (14-22 años)",
     caliper: "Lange",
     notes: isMale ? "Varones Σ3: Tríceps + Subescapular + Axilar" : "Mujeres Σ3: Tríceps + Subescapular + Cresta ilíaca",
-    applicable: true,
+    applicable: thorlandApplicable,
+    reasonNotApplicable: !thorlandApplicable ? `Edad (${effectiveAge} años) fuera de rango aplicable (${E.THORLAND_1984.EDAD_MIN}–${E.THORLAND_1984.EDAD_MAX} años)` : void 0,
     bodyDensity: thorlandDensity > 0 ? Number(thorlandDensity.toFixed(4)) : void 0,
-    fatPercent: Number(thorlandPercent.toFixed(1)),
-    fatKg: Number(thorlandKg.toFixed(2)),
+    fatPercent: thorlandAvailable ? Number(thorlandPercent.toFixed(1)) : 0,
+    fatKg: thorlandAvailable ? Number(thorlandKg.toFixed(2)) : 0,
     skinfoldsRequired: isMale ? ["Tríceps", "Subescapular", "Axilar"] : ["Tríceps", "Subescapular", "Cresta ilíaca"],
     isAvailable: thorlandAvailable,
-    missingSkinfolds: thorlandSkinfolds.filter(s => s.val <= 0).map(s => s.name)
+    missingSkinfolds: thorlandMissingList,
+    belowMinFatWarning: thorlandAvailable && thorlandPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "forsyth",
     name: "Forsyth",
@@ -2315,11 +2639,12 @@ export function computeFatFormulas(
     applicable: forsythApplicable,
     reasonNotApplicable: "Sólo aplica en hombres",
     bodyDensity: forsythDensity > 0 ? Number(forsythDensity.toFixed(4)) : void 0,
-    fatPercent: Number(forsythPercent.toFixed(1)),
-    fatKg: Number(forsythKg.toFixed(2)),
+    fatPercent: forsythAvailable ? Number(forsythPercent.toFixed(1)) : 0,
+    fatKg: forsythAvailable ? Number(forsythKg.toFixed(2)) : 0,
     skinfoldsRequired: ["Subescapular", "Abdominal"],
     isAvailable: forsythAvailable,
-    missingSkinfolds: forsythSkinfolds.filter(s => s.val <= 0).map(s => s.name)
+    missingSkinfolds: forsythMissingList,
+    belowMinFatWarning: forsythAvailable && forsythPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "yuhasz",
     name: "Yuhasz",
@@ -2328,11 +2653,12 @@ export function computeFatFormulas(
     caliper: "Harpenden / Lange",
     notes: "Requiere definir Sexo",
     applicable: true,
-    fatPercent: Number(yuhaszPercent.toFixed(1)),
-    fatKg: Number(yuhaszKg.toFixed(2)),
+    fatPercent: yuhaszAvailable ? Number(yuhaszPercent.toFixed(1)) : 0,
+    fatKg: yuhaszAvailable ? Number(yuhaszKg.toFixed(2)) : 0,
     skinfoldsRequired: ["Tríceps", "Subescapular", "Supraespinal", "Abdominal", "Muslo anterior", "Pantorrilla medial"],
     isAvailable: yuhaszAvailable,
-    missingSkinfolds: yuhaszSkinfolds.filter(s => s.val <= 0).map(s => s.name)
+    missingSkinfolds: yuhaszMissingList,
+    belowMinFatWarning: yuhaszAvailable && yuhaszPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "slaughter",
     name: "Slaughter et al. (1988) (8 años-18 años)",
@@ -2344,12 +2670,15 @@ export function computeFatFormulas(
     population: "Niños y adolescentes (8-18 años)",
     caliper: "Lange / Harpenden",
     notes: slaughterNotes,
-    applicable: true,
-    fatPercent: Number(slaughterPercent.toFixed(1)),
-    fatKg: Number(slaughterKg.toFixed(2)),
+    applicable: slaughterApplicable,
+    reasonNotApplicable: !slaughterApplicable ? `Edad (${effectiveAge} años) fuera de rango aplicable (${E.SLAUGHTER_1988.EDAD_MIN}–${E.SLAUGHTER_1988.EDAD_MAX} años)` : void 0,
+    fatPercent: slaughterAvailable ? Number(slaughterPercent.toFixed(1)) : 0,
+    fatKg: slaughterAvailable ? Number(slaughterKg.toFixed(2)) : 0,
     skinfoldsRequired: ["Tríceps", "Subescapular"],
     isAvailable: slaughterAvailable,
-    missingSkinfolds: slaughterSkinfolds.filter(s => s.val <= 0).map(s => s.name),
+    missingSkinfolds: slaughterMissingList,
+    missingAge: slaughterNeedsAgeForTanner,
+    belowMinFatWarning: slaughterAvailable && slaughterPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC,
     slaughterMeta: {
       sum2: Number(sum2Slaughter.toFixed(1)),
       ethnicity: slaughterEthnicity,
@@ -2363,3 +2692,80 @@ export function computeFatFormulas(
     }
   }];
 }
+
+export interface ProfileValidationResult {
+  fieldWarnings: Partial<Record<keyof IsakProfile, string>>;
+  relationalWarnings: string[];
+  allWarnings: string[];
+}
+
+/**
+ * Validación de rangos plausibles y coherencia anatómica en toda la app (regla G).
+ */
+export function validateAnthropometricProfile(p: IsakProfile): ProfileValidationResult {
+  const V = CONSTANTES.VALIDACION;
+  const fieldWarnings: Partial<Record<keyof IsakProfile, string>> = {};
+  const relationalWarnings: string[] = [];
+
+  const skinfoldFields: Array<{ key: keyof IsakProfile; label: string }> = [
+    { key: "triceps", label: "Tríceps" },
+    { key: "subscapular", label: "Subescapular" },
+    { key: "biceps", label: "Bíceps" },
+    { key: "pectoral", label: "Pectoral" },
+    { key: "axillary", label: "Axilar" },
+    { key: "iliacCrest", label: "Cresta ilíaca" },
+    { key: "supraspinale", label: "Supraespinal" },
+    { key: "abdominal", label: "Abdominal" },
+    { key: "frontThigh", label: "Muslo frontal" },
+    { key: "medialCalf", label: "Pantorrilla medial" },
+  ];
+
+  for (const sf of skinfoldFields) {
+    const raw = Number(p[sf.key]);
+    if (Number.isNaN(raw)) continue;
+    if (raw < 0) {
+      fieldWarnings[sf.key] = `${sf.label}: valor negativo no válido (${raw} mm).`;
+    } else if (raw > 0 && raw < V.PLIEGUES_MM.UMBRAL_CM) {
+      fieldWarnings[sf.key] = `${sf.label} (${raw} mm) parece estar en cm en vez de mm (rango ${V.PLIEGUES_MM.MIN}–${V.PLIEGUES_MM.MAX} mm).`;
+    } else if (raw > V.PLIEGUES_MM.MAX) {
+      fieldWarnings[sf.key] = `${sf.label} (${raw} mm) supera el rango plausible (${V.PLIEGUES_MM.MIN}–${V.PLIEGUES_MM.MAX} mm).`;
+    }
+  }
+
+  const checkRangeGroup = (group: Record<string, { min: number; max: number; label: string; unit: string }>) => {
+    for (const [k, spec] of Object.entries(group)) {
+      const key = k as keyof IsakProfile;
+      const raw = Number(p[key]);
+      if (Number.isNaN(raw)) continue;
+      if (raw < 0) {
+        fieldWarnings[key] = `${spec.label}: valor negativo no válido (${raw} ${spec.unit}).`;
+      } else if (raw > 0 && (raw < spec.min || raw > spec.max)) {
+        fieldWarnings[key] = `${spec.label} (${raw} ${spec.unit}) fuera de rango plausible (${spec.min}–${spec.max} ${spec.unit}).`;
+      }
+    }
+  };
+
+  checkRangeGroup(V.BASICAS);
+  checkRangeGroup(V.PERIMETROS_CM);
+  checkRangeGroup(V.LONGITUDES_CM);
+  checkRangeGroup(V.DIAMETROS_CM);
+
+  if (isValidPositive(p.humeral) && isValidPositive(p.femoral) && p.humeral >= p.femoral) {
+    const msg = `Diámetro humeral (${p.humeral} cm) ≥ femoral (${p.femoral} cm): revisa ambos diámetros.`;
+    relationalWarnings.push(msg);
+    if (!fieldWarnings.humeral) fieldWarnings.humeral = msg;
+  }
+
+  if (isValidPositive(p.sittingHeight) && isValidPositive(p.stature)) {
+    const ratio = p.sittingHeight / p.stature;
+    if (ratio < V.RATIO_SENTADO_ESTATURA_MIN || ratio > V.RATIO_SENTADO_ESTATURA_MAX) {
+      const msg = `Talla sentado / estatura = ${ratio.toFixed(2)} fuera de rango fisiológico (${V.RATIO_SENTADO_ESTATURA_MIN.toFixed(2)}–${V.RATIO_SENTADO_ESTATURA_MAX.toFixed(2)}).`;
+      relationalWarnings.push(msg);
+      if (!fieldWarnings.sittingHeight) fieldWarnings.sittingHeight = msg;
+    }
+  }
+
+  const allWarnings = Array.from(new Set([...Object.values(fieldWarnings).filter((w): w is string => Boolean(w)), ...relationalWarnings]));
+  return { fieldWarnings, relationalWarnings, allWarnings };
+}
+

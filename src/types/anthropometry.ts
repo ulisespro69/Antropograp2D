@@ -53,6 +53,7 @@ export interface IsakProfile {
   bodyMass: number;
   stature: number;
   sittingHeight: number;
+  sittingHeightEstimated?: boolean;
   sittingShoulderHeight: number;
   benchHeight: number;
   legLength: number;
@@ -199,5 +200,9 @@ export interface PhvResult {
   bodyMass: number;
   age: number;
   sex: 'M' | 'F';
+  standardErrorYears: number;
   isValid: boolean;
+  isAgeOutOfRange?: boolean;
+  errorMessage?: string;
+  missingFields?: string[];
 }

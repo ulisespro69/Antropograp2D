@@ -28,6 +28,7 @@ import {
   computeFiveComponent,
   computeFourComponent,
   computeSomatotype,
+  CONSTANTES,
   FatFormulaResult,
   FiveComponentCalcResult,
   FourComponentCalcResult,
@@ -125,6 +126,7 @@ export interface ReportPayload {
   sumSixSkinfolds?: number;
   fatFormulas?: FatFormulaResult[];
   fiveComponent: FiveComponentCalcResult;
+  normalizeKerrToWeight?: boolean;
   proportionalities: ProportionalityReportItem[];
   sportRanking?: SportRankingSummary;
   somatotype: SomatotypeCalcResult;
@@ -952,7 +954,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     silhouetteDimensionsRows.push(["N – M", "Estatura total", `${Number(p.stature)} cm`]);
     if (!isRestricted) {
       if (p.biacromial > 0) silhouetteDimensionsRows.push(["A – B", "Ancho de hombros (Biacromial)", `${p.biacromial} cm`]);
-      if (p.sittingHeight > 0) silhouetteDimensionsRows.push(["A – C", "Altura del torso / tronco", `${effectiveDimensions.torsoHeight} cm`]);
+      if (p.sittingHeight > 0) silhouetteDimensionsRows.push(["A – C", "Altura del torso / tronco", `${effectiveDimensions.torsoHeight} cm${p.sittingHeightEstimated ? " (Talla sentado ESTIMADA)" : ""}`]);
       if (p.biiliocristal > 0) silhouetteDimensionsRows.push(["C – D", "Ancho de cadera (Biiliocristal)", `${p.biiliocristal} cm`]);
       if (p.acromialeRadiale > 0) silhouetteDimensionsRows.push(["A – E / B – F", "Longitud de brazo (Acromial–Radial)", `${p.acromialeRadiale} cm`]);
       if (p.radialeStylion > 0) silhouetteDimensionsRows.push(["E – G / F – H", "Longitud de antebrazo (Radial–Estiloidea)", `${p.radialeStylion} cm`]);
@@ -1037,21 +1039,29 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       cells: [sum8Label, ...slotProfiles.map(s => getSum8(s.profile))]
     });
   }
-  const hasVpc = !isRestricted && p.stature > 0 && p.bodyMass > 0 && ageYears > 0 && p.sittingHeight > 0;
+  const computedVpc = !isRestricted ? computePhv({
+    sex: p.sex === "F" ? "F" : "M",
+    age: ageYears,
+    stature: p.stature,
+    sittingHeight: p.sittingHeight,
+    legLength: p.stature > 0 && p.sittingHeight > 0 ? Number(Math.max(0, p.stature - p.sittingHeight).toFixed(1)) : 0,
+    bodyMass: p.bodyMass,
+    measurementDate: p.measurementDate,
+    birthDate: p.birthDate
+  }) : null;
+  const hasVpc = Boolean(!isRestricted && computedVpc && computedVpc.isValid);
+  const vpcOutOfRangeNote = !isRestricted && computedVpc?.isAgeOutOfRange ? (computedVpc.errorMessage || "Maturity offset solo válido de 8 a 18 años") : "";
   const vpcRows: string[][] = [];
-  if (hasVpc) {
-    const computedVpc = computePhv({
-      sex: p.sex || "M",
-      age: ageYears,
-      stature: p.stature,
-      sittingHeight: p.sittingHeight,
-      legLength: Number(Math.max(0, p.stature - p.sittingHeight).toFixed(1)),
-      bodyMass: p.bodyMass,
-      measurementDate: p.measurementDate,
-      birthDate: p.birthDate
-    });
+  if (hasVpc && computedVpc) {
     const phvOffsetFormatted = computedVpc.maturityOffset > 0 ? `+${computedVpc.maturityOffset} años (Post-pico)` : computedVpc.maturityOffset === 0 ? "0.0 años (En pico)" : `${computedVpc.maturityOffset} años (Pre-pico)`;
-    vpcRows.push(["Maturity Offset (PHV)", phvOffsetFormatted], ["Edad Estimada al VPC (APHV)", `${computedVpc.predictedPhvAge} años`], ["Talla Sentado / Long. Piernas", `${computedVpc.sittingHeight} cm / ${computedVpc.legLength} cm`], ["Diagnóstico Biológico", computedVpc.statusBadge], ["Interpretación Clínica", computedVpc.statusDescription]);
+    const sitEstTag = p.sittingHeightEstimated ? " (ESTIMADA)" : "";
+    vpcRows.push(
+      ["Maturity Offset (PHV)", `${phvOffsetFormatted} (± 0.57 años)`],
+      ["Edad Estimada al VPC (APHV)", `${computedVpc.predictedPhvAge} años (± 0.57 años)`],
+      ["Talla Sentado / Long. Piernas", `${computedVpc.sittingHeight} cm${sitEstTag} / ${computedVpc.legLength} cm`],
+      ["Clasificación Estimada (no es diagnóstico)", computedVpc.statusBadge],
+      ["Error Estándar e Interpretación", `${computedVpc.statusDescription} Error estándar del método: ± 0.57 años. Es una estimación, no un diagnóstico.`]
+    );
   }
   const safeText = (txt: string) => txt.replace(/Σ\s*/g, "Suma ").replace(/\u2212/g, "-").replace(/≥/g, ">=").replace(/≤/g, "<=");
   const isSlaughterMode = selectedFatFormulaId === "slaughter";
@@ -1070,13 +1080,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     thighMidGirth: isSlaughterMode && data.isakProfile.thighMidGirth > 0 ? data.isakProfile.thighMidGirth : p.thighMidGirth
   } : p;
   const effectiveFourComponent = computeFourComponent(profileFor4C, customFatPercent, customMethodName, leeActivated, data.fourComponent.leeResult?.ethnicity || "caucasian", void 0, isSlaughterMode, requireCustomFat, customMissingFields);
-  const hasFaulknerData = p.bodyMass > 0 && p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.abdominal > 0;
-  const hasFatData = profileFor4C.bodyMass > 0 && (selectedFatFormulaId === "faulkner" ? hasFaulknerData : useCustomFat) && effectiveFourComponent.fatMassKg > 0;
-  const hasBoneData = profileFor4C.bodyMass > 0 && profileFor4C.stature > 0 && profileFor4C.femoral > 0 && profileFor4C.biestyloid > 0 && effectiveFourComponent.boneMassKg > 0;
-  const leeAvailable = Boolean(leeActivated && effectiveFourComponent.leeResult?.isAvailable);
-  const poortmansAvailable = Boolean(isSlaughterMode && effectiveFourComponent.poortmansResult?.isAvailable && effectiveFourComponent.muscleMassKg > 0);
-  const hasMuscle4C = isSlaughterMode ? poortmansAvailable : (leeAvailable || hasFatData && hasBoneData && p.bodyMass > 0);
-  const hasResidual4C = isSlaughterMode ? (hasFatData && poortmansAvailable && hasBoneData && p.bodyMass > 0) : (p.bodyMass > 0 && (hasFatData || hasBoneData));
+  const leeAvailable = Boolean(!isSlaughterMode && leeActivated && effectiveFourComponent.leeResult?.isAvailable);
   let selectedFatLabel = "Faulkner (Suma 4)";
   if (useCustomFat && effectiveSelectedFat) {
     if (isSlaughterMode && effectiveSelectedFat.slaughterMeta) {
@@ -1092,7 +1096,9 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       ? safeText(`${effectiveSelectedFat.name} (pendiente Tríceps/Subescapular)`)
       : !effectiveSelectedFat.applicable
         ? safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.reasonNotApplicable || "No aplica"})`)
-        : safeText(`${effectiveSelectedFat.name} (faltan pliegues: ${effectiveSelectedFat.missingSkinfolds.join(", ")})`);
+        : effectiveSelectedFat.missingAge
+          ? safeText(`${effectiveSelectedFat.name} (Faltan: ${effectiveSelectedFat.missingSkinfolds.join(", ")})`)
+          : safeText(`${effectiveSelectedFat.name} (faltan pliegues: ${effectiveSelectedFat.missingSkinfolds.join(", ")})`);
   }
   const ethnicityLabels: Record<string, string> = {
     caucasian: "Caucásico (0)",
@@ -1105,33 +1111,118 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       ? `Fórmula de Lee (2000) · Etnia: ${ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity}`
       : "Sustracción 4C (100% - Grasa - Ósea - Residual)";
   const boneMethodLabel = isSlaughterMode ? "Von Döbeln (modificada por Rocha, 1975)" : "Ecuación de Rocha";
-  const residualMethodLabel = isSlaughterMode ? "Por Diferencia (Peso - Grasa - Muscular - Ósea)" : `Constante de Würch (${p.sex === "F" ? "21%" : "24%"})`;
+  const wurchPct = p.sex === "F" ? CONSTANTES.MODELO_4C.WURCH_1974.RESIDUAL_MUJERES_PORC : CONSTANTES.MODELO_4C.WURCH_1974.RESIDUAL_HOMBRES_PORC;
+  const residualMethodLabel = isSlaughterMode ? "Por Diferencia (Peso - Grasa - Muscular - Ósea)" : `Constante de Würch (${wurchPct}%)`;
   const bodyMassVal = Number(p.bodyMass || 0);
-  const ffmKg = Math.max(0, Number((bodyMassVal - (effectiveFourComponent.fatMassKg || 0)).toFixed(2)));
-  const ffmPercent = bodyMassVal > 0 ? Number((ffmKg / bodyMassVal * 100).toFixed(1)) : 0;
+  const is4CComplete = Boolean(effectiveFourComponent.isComplete);
+  const ffmKg = is4CComplete ? Number((bodyMassVal - effectiveFourComponent.fatMassKg).toFixed(2)) : 0;
+  const ffmPercent = is4CComplete && bodyMassVal > 0 ? Number((ffmKg / bodyMassVal * 100).toFixed(1)) : 0;
   const comp4CRows: string[][] = [];
-  if (hasFatData) comp4CRows.push(["Masa Grasa", `${effectiveFourComponent.fatMassKg} kg`, `${effectiveFourComponent.fatMassPercent}%`, selectedFatLabel]);
-  if (hasMuscle4C) comp4CRows.push(["Masa Muscular", `${effectiveFourComponent.muscleMassKg} kg`, `${effectiveFourComponent.muscleMassPercent}%`, muscleMethodLabel]);
-  if (hasBoneData) comp4CRows.push(["Masa Ósea", `${effectiveFourComponent.boneMassKg} kg`, `${effectiveFourComponent.boneMassPercent}%`, boneMethodLabel]);
-  if (hasResidual4C) comp4CRows.push(["Masa Residual", `${effectiveFourComponent.residualMassKg} kg`, `${effectiveFourComponent.residualMassPercent}%`, residualMethodLabel]);
-  if (hasFatData) comp4CRows.push(["Masa Libre de Grasa (MLG)", `${ffmKg} kg`, `${ffmPercent}%`, "Masa Corporal - Masa Grasa"]);
-  const leeDetailRows: string[][] = !isSlaughterMode && leeAvailable && effectiveFourComponent.leeResult ? [["Estado Lee (2000)", "Activa y calculada"], ["Etnia / Raza aplicada", ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity], ["Perímetros Corregidos (CAG / CTG / CCG)", `Brazo: ${effectiveFourComponent.leeResult.cag} cm · Muslo: ${effectiveFourComponent.leeResult.ctg} cm · Pantorrilla: ${effectiveFourComponent.leeResult.ccg} cm`], ["Masa Muscular Esquelética (MME)", `${effectiveFourComponent.leeResult.muscleMassKg} kg (${effectiveFourComponent.leeResult.muscleMassPercent}% del peso total)`]] : [];
+  if (is4CComplete) {
+    const signedUnexplainedKg = effectiveFourComponent.unexplainedKg > 0 ? `+${effectiveFourComponent.unexplainedKg}` : `${effectiveFourComponent.unexplainedKg}`;
+    const signedUnexplainedPct = effectiveFourComponent.unexplainedPercent > 0 ? `+${effectiveFourComponent.unexplainedPercent}` : `${effectiveFourComponent.unexplainedPercent}`;
+    comp4CRows.push(
+      ["Masa Grasa", `${effectiveFourComponent.fatMassKg} kg`, `${effectiveFourComponent.fatMassPercent}%`, selectedFatLabel],
+      ["Masa Muscular", `${effectiveFourComponent.muscleMassKg} kg`, `${effectiveFourComponent.muscleMassPercent}%`, muscleMethodLabel],
+      ["Masa Ósea", `${effectiveFourComponent.boneMassKg} kg`, `${effectiveFourComponent.boneMassPercent}%`, boneMethodLabel],
+      ["Masa Residual", `${effectiveFourComponent.residualMassKg} kg`, `${effectiveFourComponent.residualMassPercent}%`, residualMethodLabel],
+      ["Masa Libre de Grasa (MLG)", `${ffmKg} kg`, `${ffmPercent}%`, "Masa Corporal - Masa Grasa"],
+      ["Suma de componentes", `${effectiveFourComponent.sumMassKg} kg`, `${effectiveFourComponent.sumPercent}%`, "Grasa + Muscular + Ósea + Residual"],
+      ["% sin explicar", `${signedUnexplainedKg} kg`, `${signedUnexplainedPct}%`, effectiveFourComponent.unexplainedExceeded ? "ADVERTENCIA: supera +/-3% (Peso medido - Suma 4C)" : "Dentro de tolerancia (+/-3%)"]
+    );
+  } else if (hasAnyMeasure) {
+    const missing4CTxt = effectiveFourComponent.missingFields4C?.length ? `Faltan: ${effectiveFourComponent.missingFields4C.join(", ")}` : "Datos incompletos";
+    comp4CRows.push(
+      ["Masa Grasa", "—", "—", missing4CTxt],
+      ["Masa Muscular", "—", "—", missing4CTxt],
+      ["Masa Ósea", "—", "—", missing4CTxt],
+      ["Masa Residual", "—", "—", missing4CTxt],
+      ["Suma de componentes", "—", "—", "No calculado (faltan datos obligatorios)"],
+      ["% sin explicar", "—", "—", "No calculado (faltan datos obligatorios)"]
+    );
+  }
+  const comp4CWarningsList: string[] = [];
+  if (is4CComplete && effectiveFourComponent.unexplainedExceeded) {
+    comp4CWarningsList.push(`Advertencia 4C: El % sin explicar (${effectiveFourComponent.unexplainedPercent > 0 ? `+${effectiveFourComponent.unexplainedPercent}` : effectiveFourComponent.unexplainedPercent}%) supera +/-${CONSTANTES.MODELO_4C.LIMITE_SIN_EXPLICAR_PORC}%.`);
+  }
+  if (is4CComplete && effectiveFourComponent.fatMassPercent < CONSTANTES.ECUACIONES_GRASA.UMBRAL_MIN_FISIOLOGICO_PORC) {
+    comp4CWarningsList.push("Advertencia: % grasa < 3 % (por debajo del mínimo fisiológico).");
+  }
+  if (is4CComplete && effectiveFourComponent.outOfRangeMessage) {
+    comp4CWarningsList.push(`Advertencia 4C: ${effectiveFourComponent.outOfRangeMessage}`);
+  }
+  const comp4CWarning = comp4CWarningsList.join(" ");
+  const comp4CMissingNote = !is4CComplete && hasAnyMeasure && effectiveFourComponent.missingFields4C?.length
+    ? `Modelo 4C incompleto (sin cálculos parciales). Faltan datos obligatorios: ${effectiveFourComponent.missingFields4C.join(", ")}.`
+    : "";
+  const rochaKerrNote = "Nota metodológica: Rocha y Kerr usan modelos distintos; el hueso no es intercambiable entre 4C y 5C.";
+  const leeDetailRows: string[][] = is4CComplete && !isSlaughterMode && leeAvailable && effectiveFourComponent.leeResult ? [["Estado Lee (2000)", "Activa y calculada (adultos >= 18 años)"], ["Etnia / Raza aplicada", ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity], ["Perímetros Corregidos (CAG / CTG / CCG)", `Brazo: ${effectiveFourComponent.leeResult.cag} cm · Muslo: ${effectiveFourComponent.leeResult.ctg} cm · Pantorrilla: ${effectiveFourComponent.leeResult.ccg} cm`], ["Masa Muscular Esquelética (MME)", `${effectiveFourComponent.leeResult.muscleMassKg} kg (${effectiveFourComponent.leeResult.muscleMassPercent}% del peso total)`]] : [];
   const formatZ = (z?: number) => z === void 0 ? "—" : `${z > 0 ? "+" : ""}${z}`;
-  const effectiveFiveComponent = computeFiveComponent(p);
-  const hasComp5C = !isRestricted && p.bodyMass > 0 && p.stature > 0 && Boolean(effectiveFiveComponent.isComplete);
-  const comp5CRows: string[][] = hasComp5C ? [["1. Masa Adiposa", `${effectiveFiveComponent.adiposeMassKg} kg`, `${effectiveFiveComponent.adiposeMassPercent}%`, `${effectiveFiveComponent.rawAdiposeKg} kg`, formatZ(effectiveFiveComponent.zAdipose)], ["2. Masa Muscular", `${effectiveFiveComponent.muscleMassKg} kg`, `${effectiveFiveComponent.muscleMassPercent}%`, `${effectiveFiveComponent.rawMuscleKg} kg`, formatZ(effectiveFiveComponent.zMuscle)], ["3. Masa Ósea Total", `${effectiveFiveComponent.boneMassKg} kg`, `${effectiveFiveComponent.boneMassPercent}%`, `${effectiveFiveComponent.rawBoneKg} kg`, `Cab: ${formatZ(effectiveFiveComponent.zBoneHead)} / Cpo: ${formatZ(effectiveFiveComponent.zBoneBody)}`], ["4. Masa Residual", `${effectiveFiveComponent.residualMassKg} kg`, `${effectiveFiveComponent.residualMassPercent}%`, `${effectiveFiveComponent.rawResidualKg} kg`, formatZ(effectiveFiveComponent.zResidual)], ["5. Masa de la Piel", `${effectiveFiveComponent.skinMassKg} kg`, `${effectiveFiveComponent.skinMassPercent}%`, `${effectiveFiveComponent.rawSkinKg} kg`, "—"]] : [];
-  const imoCeiling = p.sex === "F" ? "4.7" : "5.2";
+  const normalizeKerr = Boolean(data.normalizeKerrToWeight);
+  const effectiveFiveComponent = computeFiveComponent(p, normalizeKerr);
+  const is5CComplete = Boolean(!isRestricted && effectiveFiveComponent.isComplete);
+  const hasComp5C = !isRestricted && hasAnyMeasure;
+  const format5CValue = (kg: number, labelKey: string) => {
+    const outTag = kg <= 0 || effectiveFiveComponent.outOfRangeTissues?.includes(labelKey) ? " (valor fuera de rango)" : "";
+    return `${kg} kg${outTag}`;
+  };
+  const comp5CRows: string[][] = is5CComplete
+    ? [
+        ["1. Masa Adiposa", format5CValue(effectiveFiveComponent.adiposeMassKg, "Masa Adiposa"), `${effectiveFiveComponent.adiposeMassPercent}%`, `${effectiveFiveComponent.rawAdiposeKg} kg`, formatZ(effectiveFiveComponent.zAdipose)],
+        ["2. Masa Muscular", format5CValue(effectiveFiveComponent.muscleMassKg, "Masa Muscular"), `${effectiveFiveComponent.muscleMassPercent}%`, `${effectiveFiveComponent.rawMuscleKg} kg`, formatZ(effectiveFiveComponent.zMuscle)],
+        ["3. Masa Ósea Total", format5CValue(effectiveFiveComponent.boneMassKg, "Masa Ósea"), `${effectiveFiveComponent.boneMassPercent}%`, `${effectiveFiveComponent.rawBoneKg} kg`, `Cab: ${formatZ(effectiveFiveComponent.zBoneHead)} / Cpo: ${formatZ(effectiveFiveComponent.zBoneBody)}`],
+        ["4. Masa Residual", format5CValue(effectiveFiveComponent.residualMassKg, "Masa Residual"), `${effectiveFiveComponent.residualMassPercent}%`, `${effectiveFiveComponent.rawResidualKg} kg`, formatZ(effectiveFiveComponent.zResidual)],
+        ["5. Masa de la Piel", format5CValue(effectiveFiveComponent.skinMassKg, "Masa de la Piel"), `${effectiveFiveComponent.skinMassPercent}%`, `${effectiveFiveComponent.rawSkinKg} kg`, "—"]
+      ]
+    : hasComp5C
+      ? [
+          ["1. Masa Adiposa", "—", "—", "—", "—"],
+          ["2. Masa Muscular", "—", "—", "—", "—"],
+          ["3. Masa Ósea Total", "—", "—", "—", "—"],
+          ["4. Masa Residual", "—", "—", "—", "—"],
+          ["5. Masa de la Piel", "—", "—", "—", "—"]
+        ]
+      : [];
+  const imoCeiling = p.sex === "F" ? String(CONSTANTES.IMO_HOLWAY.TECHO_MUJERES) : String(CONSTANTES.IMO_HOLWAY.TECHO_HOMBRES);
   const adjustFactor = effectiveFiveComponent.rawTotalKg > 0 && bodyMassVal > 0 ? (bodyMassVal / effectiveFiveComponent.rawTotalKg).toFixed(4) : "—";
-  const headBoneTxt = effectiveFiveComponent.headBoneMassKg !== void 0 ? `${effectiveFiveComponent.headBoneMassKg} kg` : "—";
-  const bodyBoneTxt = effectiveFiveComponent.bodyBoneMassKg !== void 0 ? `${effectiveFiveComponent.bodyBoneMassKg} kg` : "—";
+  const headBoneTxt = effectiveFiveComponent.headBoneMassKg !== void 0 ? format5CValue(effectiveFiveComponent.headBoneMassKg, "Masa Ósea Cabeza") : "—";
+  const bodyBoneTxt = effectiveFiveComponent.bodyBoneMassKg !== void 0 ? format5CValue(effectiveFiveComponent.bodyBoneMassKg, "Masa Ósea Cuerpo") : "—";
   const maxMuscleTxt = effectiveFiveComponent.maxPotentialMuscleKg !== void 0 ? `${effectiveFiveComponent.maxPotentialMuscleKg} kg` : "—";
-  const comp5CIndicatorsRows: string[][] = hasComp5C ? [["Masa Corporal Total Predictiva (M_TOT)", `${effectiveFiveComponent.rawTotalKg} kg`], ["Masa Real (W) / Diferencia (M_TOT - W)", `${massLabel} (${effectiveFiveComponent.differenceKg > 0 ? `+${effectiveFiveComponent.differenceKg}` : effectiveFiveComponent.differenceKg} kg)`], ["Factor de Ajuste Proporcional", adjustFactor], ["Desglose Óseo Ajustado (Cabeza / Cuerpo)", `Cabeza: ${headBoneTxt} · Cuerpo: ${bodyBoneTxt}`], ["Índice Músculo-Óseo (IMO)", `${effectiveFiveComponent.muscleToBoneRatio} kg/kg (Techo ref.: ${imoCeiling} kg/kg · Máx. potencial muscular: ${maxMuscleTxt})`], ["Índice Adiposo / Muscular (IAM)", `${effectiveFiveComponent.adiposeToMuscleRatio}`], ["Área Superficial Corporal (SA)", `${effectiveFiveComponent.bodySurfaceArea} m²`]] : [];
+  const signedDiff5CKg = effectiveFiveComponent.differenceKg > 0 ? `+${effectiveFiveComponent.differenceKg}` : `${effectiveFiveComponent.differenceKg}`;
+  const signedErr5CPct = effectiveFiveComponent.closureErrorPercent > 0 ? `+${effectiveFiveComponent.closureErrorPercent}` : `${effectiveFiveComponent.closureErrorPercent}`;
+  const comp5CIndicatorsRows: string[][] = is5CComplete
+    ? [
+        ["Suma de los 5 tejidos (sin ajustar)", `${effectiveFiveComponent.rawTotalKg} kg`],
+        ["Peso medido (W)", `${massLabel}`],
+        ["Error de cierre (Suma - Peso medido)", `${signedDiff5CKg} kg (${signedErr5CPct}%)`],
+        ["Modo de cálculo 5C", normalizeKerr ? `Normalizar al peso (no recomendado) · Factor ${adjustFactor}` : "Valores originales sin ajustar (Kerr 1988)"],
+        ...(p.sittingHeightEstimated ? [["Talla sentado utilizada", `${p.sittingHeight} cm · ESTIMADA (52% de la estatura)`]] : []),
+        ["Desglose Óseo (Cabeza / Cuerpo)", `Cabeza: ${headBoneTxt} · Cuerpo: ${bodyBoneTxt}`],
+        ["Índice Músculo-Óseo (IMO)", `${effectiveFiveComponent.muscleToBoneRatio} kg/kg (Techo ref. Holway: ${imoCeiling} kg/kg · Máx. potencial muscular: ${maxMuscleTxt})`],
+        ["Índice Adiposo / Muscular (IAM)", `${effectiveFiveComponent.adiposeToMuscleRatio}`],
+        ["Área Superficial Corporal (SA)", `${effectiveFiveComponent.bodySurfaceArea} m² (CSA: ${effectiveFiveComponent.csaConstant ?? "—"}, espesor piel: ${effectiveFiveComponent.skinThickness ?? "—"} mm)`]
+      ]
+    : hasComp5C
+      ? [["Estado Kerr 5C (1988)", `Incompleto (sin cálculos parciales). Faltan datos obligatorios: ${effectiveFiveComponent.missingFields?.join(", ") || "—"}`]]
+      : [];
+  const comp5CWarning = is5CComplete && effectiveFiveComponent.closureExceeded
+    ? "El cierre excede +/-5 %: revisa pliegues, perímetros y talla sentado"
+    : "";
+  const comp5COutOfRangeNote = is5CComplete && effectiveFiveComponent.outOfRangeTissues && effectiveFiveComponent.outOfRangeTissues.length > 0
+    ? `Advertencia: valor fuera de rango (<= 0) en ${effectiveFiveComponent.outOfRangeTissues.join(", ")}.`
+    : "";
+  const comp5CMissingNote = !is5CComplete && hasComp5C && effectiveFiveComponent.missingFields?.length
+    ? `Kerr 5C incompleto. Faltan: ${effectiveFiveComponent.missingFields.join(", ")}.`
+    : "";
+  const comp5CSittingEstNote = is5CComplete && p.sittingHeightEstimated
+    ? `Talla sentado ESTIMADA (${p.sittingHeight} cm = 52% de la estatura).`
+    : "";
   const hasComp4C = comp4CRows.length > 0;
   const proportionalityRows: string[][] = isRestricted
     ? []
     : data.proportionalities
         .filter(item => item.resultValue !== "Sin datos")
-        .map(item => [item.indexName, item.resultValue, item.classification, item.sports.length > 0 ? item.sports.join(", ") : ""]);
+        .map(item => [item.indexName, item.resultValue, item.classification, item.sports.length > 0 ? item.sports.join(", ") : "—"]);
   const hasProportionalities = !isRestricted && proportionalityRows.length > 0;
   const computedSomato = p.bodyMass > 0 && p.stature > 0 && p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.medialCalf > 0 && p.armFlexedGirth > 0 && p.calfGirth > 0 && p.humeral > 0 && p.femoral > 0 ? computeSomatotype(p) : null;
   const hasSomatotype = Boolean(computedSomato && computedSomato.classification !== "Esperando datos");
@@ -1202,8 +1293,8 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       indices: rankingInputs,
       somatotype: computedSomato || data.somatotype,
       sex: p.sex === "F" ? "F" : "M",
-      bodyFatPercent: effectiveFourComponent.fatMassPercent || 0,
-      imo: effectiveFiveComponent.muscleToBoneRatio || 0,
+      bodyFatPercent: is4CComplete ? effectiveFourComponent.fatMassPercent : 0,
+      imo: is5CComplete ? effectiveFiveComponent.muscleToBoneRatio : 0,
     });
   })();
   const top10SportRankingRows: string[][] = effectiveSportRanking
@@ -1230,8 +1321,18 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     hasSilhouette,
     hasMonthly,
     hasVpc,
+    vpcOutOfRangeNote,
     hasComp4C,
     hasComp5C,
+    is5CComplete,
+    normalizeKerr,
+    comp4CWarning,
+    comp4CMissingNote,
+    rochaKerrNote,
+    comp5CWarning,
+    comp5COutOfRangeNote,
+    comp5CMissingNote,
+    comp5CSittingEstNote,
     hasProportionalities,
     hasTop10Ranking,
     hasSomatotype,
@@ -1465,13 +1566,23 @@ export async function exportAnthropometryPdf(
       }
     });
     y = getFinalY() + 7;
+  } else if (content.vpcOutOfRangeNote) {
+    y = drawSectionBanner("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)", y, 22);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(margin, y, contentWidth, 9, 1.5, 1.5, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(content.vpcOutOfRangeNote, margin + 3, y + 5.8);
+    y += 13;
   }
   if (content.hasMonthly && content.monthlyTableRows.length > 0) {
-    if (content.hasSilhouette && !content.hasVpc) {
+    if (content.hasSilhouette && !content.hasVpc && !content.vpcOutOfRangeNote) {
       doc.addPage();
       y = topMargin;
     } else y = ensureSpace(45, y);
-    y = drawSectionBanner(content.hasVpc ? "3. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS" : "2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS", y);
+    y = drawSectionBanner(content.hasVpc || content.vpcOutOfRangeNote ? "3. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS" : "2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS", y);
     autoTable(doc, {
       startY: y,
       margin: {
@@ -1587,7 +1698,20 @@ export async function exportAnthropometryPdf(
           }
         }
       });
-      y = getFinalY() + 4;
+      y = getFinalY() + 3;
+      const drawPdfNote = (txt: string, isWarning: boolean) => {
+        y = ensureSpace(8, y);
+        doc.setFont("helvetica", isWarning ? "bold" : "italic");
+        doc.setFontSize(7.6);
+        doc.setTextColor(isWarning ? 180 : 51, isWarning ? 83 : 65, isWarning ? 9 : 85);
+        const lines = doc.splitTextToSize(txt, contentWidth - 2);
+        doc.text(lines, margin + 1, y + 3);
+        y += lines.length * 3.6 + 2;
+      };
+      if (content.comp4CMissingNote) drawPdfNote(content.comp4CMissingNote, true);
+      if (content.comp4CWarning) drawPdfNote(content.comp4CWarning, true);
+      drawPdfNote(content.rochaKerrNote, false);
+      y += 1.5;
     }
     if (content.leeDetailRows.length > 0) {
       autoTable(doc, {
@@ -1630,6 +1754,7 @@ export async function exportAnthropometryPdf(
       y = getFinalY() + 4.5;
     }
     if (content.hasComp5C) {
+      const col5Header = content.normalizeKerr ? "Normalizado (kg)" : "Masa (kg)";
       autoTable(doc, {
         startY: y,
         margin: {
@@ -1655,7 +1780,7 @@ export async function exportAnthropometryPdf(
         alternateRowStyles: {
           fillColor: [248, 250, 252]
         },
-        head: [["Modelo 5 Componentes", "Masa (kg)", "%", "Crudo (kg)", "Score Z"]],
+        head: [["Modelo 5 Componentes", col5Header, "%", "Sin ajustar (kg)", "Score Z"]],
         body: content.comp5CRows,
         columnStyles: {
           0: {
@@ -1718,7 +1843,22 @@ export async function exportAnthropometryPdf(
           }
         }
       });
-      y = getFinalY() + 7;
+      y = getFinalY() + 3;
+      const drawPdf5CNote = (txt: string, isWarning: boolean) => {
+        y = ensureSpace(8, y);
+        doc.setFont("helvetica", isWarning ? "bold" : "normal");
+        doc.setFontSize(7.6);
+        doc.setTextColor(isWarning ? 180 : 51, isWarning ? 83 : 65, isWarning ? 9 : 85);
+        const lines = doc.splitTextToSize(txt, contentWidth - 2);
+        doc.text(lines, margin + 1, y + 3);
+        y += lines.length * 3.6 + 2;
+      };
+      if (content.comp5CMissingNote) drawPdf5CNote(content.comp5CMissingNote, true);
+      if (content.comp5CSittingEstNote) drawPdf5CNote(content.comp5CSittingEstNote, true);
+      if (content.comp5CWarning) drawPdf5CNote(content.comp5CWarning, true);
+      if (content.comp5COutOfRangeNote) drawPdf5CNote(content.comp5COutOfRangeNote, true);
+      if (!content.hasComp4C) drawPdf5CNote(content.rochaKerrNote, false);
+      y += 4;
     } else y += 3;
   }
   if (content.hasProportionalities && content.proportionalityRows.length > 0) {
@@ -2634,7 +2774,7 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     zebra: true,
     fontSize: 15
   }) : null;
-  const comp5CTable = content.hasComp5C ? buildStyledTable(["Modelo 5 Componentes", "Masa (kg)", "%", "Crudo (kg)", "Score Z"], content.comp5CRows, {
+  const comp5CTable = content.hasComp5C ? buildStyledTable(["Modelo 5 Componentes", content.normalizeKerr ? "Normalizado (kg)" : "Masa (kg)", "%", "Sin ajustar (kg)", "Score Z"], content.comp5CRows, {
     headFill: "0F766E",
     colWidthsPct: [29, 16, 12, 16, 27],
     colAligns: [AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.CENTER],
@@ -2757,18 +2897,57 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
   }
   if (vpcTable) {
     children.push(spacer(100), makeSectionHeader("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)"), spacer(50, true), vpcTable);
+  } else if (content.vpcOutOfRangeNote) {
+    children.push(
+      spacer(100),
+      makeSectionHeader("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)"),
+      spacer(40, true),
+      new Paragraph({
+        spacing: { before: 40, after: 40 },
+        children: [new TextRun({
+          text: content.vpcOutOfRangeNote,
+          bold: true,
+          size: 18,
+          color: "475569",
+          font: "Calibri"
+        })]
+      })
+    );
   }
   if (monthlyTable) {
-    if (content.hasSilhouette && !vpcTable) children.push(pageBreakParagraph());
+    if (content.hasSilhouette && !vpcTable && !content.vpcOutOfRangeNote) children.push(pageBreakParagraph());
     else children.push(spacer(content.isRestricted ? 60 : 100));
-    children.push(makeSectionHeader(vpcTable ? "3. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS" : "2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS"), spacer(content.isRestricted ? 35 : 45, true), monthlyTable);
+    children.push(makeSectionHeader(vpcTable || content.vpcOutOfRangeNote ? "3. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS" : "2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS"), spacer(content.isRestricted ? 35 : 45, true), monthlyTable);
   }
   if (comp4CTable || comp5CTable) {
     const compTitle = comp5CTable ? "4. COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "4. COMPOSICIÓN CORPORAL (4 COMPONENTES)";
     children.push(spacer(content.isRestricted ? 60 : 120), makeSectionHeader(compTitle), spacer(content.isRestricted ? 35 : 45, true));
-    if (comp4CTable) children.push(comp4CTable);
+    const makeDocxNote = (text: string, isWarning: boolean) => new Paragraph({
+      spacing: { before: 40, after: 30 },
+      children: [new TextRun({
+        text,
+        bold: isWarning,
+        italics: !isWarning,
+        size: 16,
+        color: isWarning ? "B45309" : "475569",
+        font: "Calibri"
+      })]
+    });
+    if (comp4CTable) {
+      children.push(comp4CTable);
+      if (content.comp4CMissingNote) children.push(makeDocxNote(content.comp4CMissingNote, true));
+      if (content.comp4CWarning) children.push(makeDocxNote(content.comp4CWarning, true));
+      children.push(makeDocxNote(content.rochaKerrNote, false));
+    }
     if (leeDetailTable) children.push(spacer(80), leeDetailTable);
-    if (comp5CTable && comp5CIndTable) children.push(spacer(comp4CTable ? 90 : 0), comp5CTable, spacer(80), comp5CIndTable);
+    if (comp5CTable && comp5CIndTable) {
+      children.push(spacer(comp4CTable ? 90 : 0), comp5CTable, spacer(80), comp5CIndTable);
+      if (content.comp5CMissingNote) children.push(makeDocxNote(content.comp5CMissingNote, true));
+      if (content.comp5CSittingEstNote) children.push(makeDocxNote(content.comp5CSittingEstNote, true));
+      if (content.comp5CWarning) children.push(makeDocxNote(content.comp5CWarning, true));
+      if (content.comp5COutOfRangeNote) children.push(makeDocxNote(content.comp5COutOfRangeNote, true));
+      if (!comp4CTable) children.push(makeDocxNote(content.rochaKerrNote, false));
+    }
   }
   if (propTable) {
     if (content.hasComp5C) {

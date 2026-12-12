@@ -33,6 +33,7 @@ import {
   FiveComponentCalcResult,
   FourComponentCalcResult,
   formatTargetSportDisplayName,
+  getEffectiveChronologicalAge,
   SomatotypeCalcResult,
   syncLandmarksFromIsak,
 } from './isakCalculations';
@@ -416,6 +417,8 @@ export function renderSomatochartToPng(
   const athScreenX = centerX + athX * scaleX;
   const athScreenY = centerY - athY * scaleY;
   const hasValidCoords =
+    somatotype?.isComplete !== false &&
+    somatotype?.classification !== "Esperando datos" &&
     typeof somatotype?.x === "number" &&
     typeof somatotype?.y === "number" &&
     !isNaN(somatotype.x) &&
@@ -893,15 +896,7 @@ export function filterProfileByMode(profile: IsakProfile, mode: 'restricted' | '
   return filtered;
 }
 export function getEffectiveAgeYears(p: IsakProfile): number {
-  if (p.measurementDate && p.birthDate) {
-    const m = new Date(p.measurementDate);
-    const b = new Date(p.birthDate);
-    if (!isNaN(m.getTime()) && !isNaN(b.getTime())) {
-      const diffMs = m.getTime() - b.getTime();
-      if (diffMs >= 0) return Math.round(diffMs / 315576e5 * 10) / 10;
-    }
-  }
-  return p.age && p.age > 0 ? p.age : 0;
+  return getEffectiveChronologicalAge(p);
 }
 export function buildCanonicalReportContent(data: ReportPayload) {
   const {
@@ -910,10 +905,12 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     selectedSport
   } = data;
   const profileMode = data.trialProfileMode || "restricted";
-  const isRestricted = profileMode === "restricted";
-  const p = filterProfileByMode(data.isakProfile, profileMode);
+  const hasEnteredLevel2Data = LEVEL_2_ONLY_KEYS.some(key => Number(data.isakProfile[key] || 0) > 0);
+  const effectiveMode: 'restricted' | 'complete' = profileMode === "complete" || hasEnteredLevel2Data ? "complete" : "restricted";
+  const isRestricted = effectiveMode === "restricted";
+  const p = filterProfileByMode(data.isakProfile, effectiveMode);
   const hasAnyMeasure = (isRestricted ? LEVEL_1_MEASURE_KEYS : [...LEVEL_1_MEASURE_KEYS, ...LEVEL_2_ONLY_KEYS]).some(key => Number(p[key] || 0) > 0);
-  const ageYears = getEffectiveAgeYears(p);
+  const ageYears = getEffectiveChronologicalAge(p);
   const hasAnyProfileMeta = Boolean(p.athleteName?.trim() || p.evaluatorName?.trim() || p.sport?.trim() || p.measurementDate?.trim() || p.birthDate?.trim() || p.evaluationNumber?.trim() || ageYears > 0);
   const historyAll = data.historicalRecords || [];
   const hasHistory = historyAll.length > 0;
@@ -968,7 +965,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   const slotProfiles: { dateLabel: string; profile: IsakProfile | null }[] = [];
   for (let i = 0; i < 6; i++) if (i < historyList.length) slotProfiles.push({
     dateLabel: historyList[i].evaluationDate || historyList[i].savedAt.slice(0, 10),
-    profile: filterProfileByMode(historyList[i].isakProfile, profileMode)
+    profile: filterProfileByMode(historyList[i].isakProfile, effectiveMode)
   });else if (i === 0 && historyList.length === 0 && hasAnyMeasure) slotProfiles.push({
     dateLabel: evalDateLabel,
     profile: p
@@ -1197,6 +1194,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
         ["Error de cierre (Suma - Peso medido)", `${signedDiff5CKg} kg (${signedErr5CPct}%)`],
         ["Modo de cálculo 5C", normalizeKerr ? `Normalizar al peso (no recomendado) · Factor ${adjustFactor}` : "Valores originales sin ajustar (Kerr 1988)"],
         ...(p.sittingHeightEstimated ? [["Talla sentado utilizada", `${p.sittingHeight} cm · ESTIMADA (52% de la estatura)`]] : []),
+        ...(effectiveFiveComponent.assumedAdultSkinCsa ? [["Edad para CSA piel", "Sin edad ingresada (CSA adulto >= 12 años asumida)"]] : []),
         ["Desglose Óseo (Cabeza / Cuerpo)", `Cabeza: ${headBoneTxt} · Cuerpo: ${bodyBoneTxt}`],
         ["Índice Músculo-Óseo (IMO)", `${effectiveFiveComponent.muscleToBoneRatio} kg/kg (Techo ref. Holway: ${imoCeiling} kg/kg · Máx. potencial muscular: ${maxMuscleTxt})`],
         ["Índice Adiposo / Muscular (IAM)", `${effectiveFiveComponent.adiposeToMuscleRatio}`],
@@ -1225,7 +1223,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
         .map(item => [item.indexName, item.resultValue, item.classification, item.sports.length > 0 ? item.sports.join(", ") : "—"]);
   const hasProportionalities = !isRestricted && proportionalityRows.length > 0;
   const computedSomato = p.bodyMass > 0 && p.stature > 0 && p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.medialCalf > 0 && p.armFlexedGirth > 0 && p.calfGirth > 0 && p.humeral > 0 && p.femoral > 0 ? computeSomatotype(p) : null;
-  const hasSomatotype = Boolean(computedSomato && computedSomato.classification !== "Esperando datos");
+  const hasSomatotype = Boolean(computedSomato && computedSomato.isComplete !== false && computedSomato.classification !== "Esperando datos");
   const somatotypeSummaryRows: string[][] = [];
   const somatotypeComponentRows: string[][] = [];
   let athleteDescription = "";

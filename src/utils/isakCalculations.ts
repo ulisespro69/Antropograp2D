@@ -306,11 +306,14 @@ export interface FiveComponentCalcResult {
   sRes?: number;
   muscleCeiling?: number;
   maxPotentialMuscleKg?: number;
+  assumedAdultSkinCsa?: boolean;
   isComplete?: boolean;
   missingFields?: string[];
 }
 
 export interface SomatotypeCalcResult {
+  endo_raw?: number;
+  meso_raw?: number;
   endomorphy: number;
   mesomorphy: number;
   ecto_raw?: number;
@@ -326,6 +329,7 @@ export interface SomatotypeCalcResult {
   dh?: number;
   df?: number;
   ipCondition?: string;
+  outOfRangeComponents?: string[];
   isComplete?: boolean;
   missingFields?: string[];
 }
@@ -441,8 +445,9 @@ export const DEFAULT_ISAK_PROFILE: IsakProfile = {
 *     Afrodescendiente: +1.1
 *     Asiático: -2.0
 */
-export function getEffectiveChronologicalAge(p: IsakProfile): number {
-  if (p.age && p.age > 0) return p.age;
+export function getEffectiveChronologicalAge(
+  p: Pick<IsakProfile, 'age' | 'measurementDate' | 'birthDate'>
+): number {
   if (p.measurementDate && p.birthDate) {
     const m = new Date(p.measurementDate);
     const b = new Date(p.birthDate);
@@ -451,6 +456,7 @@ export function getEffectiveChronologicalAge(p: IsakProfile): number {
       if (diffMs >= 0) return Math.round(diffMs / 315576e5 * 10) / 10;
     }
   }
+  if (isValidPositive(p.age)) return p.age;
   return 0;
 }
 
@@ -683,7 +689,7 @@ export function computeFourComponent(
 
   let fatPercent = 0;
   let fatReady = false;
-  if (customFatPercent !== void 0 && Number.isFinite(customFatPercent) && customFatPercent > 0) {
+  if (customFatPercent !== void 0 && Number.isFinite(customFatPercent)) {
     fatPercent = customFatPercent;
     fatReady = true;
   } else if (useSlaughterMode) {
@@ -708,7 +714,7 @@ export function computeFourComponent(
       const sum4 = p.triceps + p.subscapular + p.supraspinale + p.abdominal;
       const faul = CONSTANTES.MODELO_4C.FAULKNER_1968;
       fatPercent = p.sex === "M" ? sum4 * faul.PENDIENTE_H + faul.INTERCEPTO_H : sum4 * faul.PENDIENTE_M + faul.INTERCEPTO_M;
-      fatReady = Number.isFinite(fatPercent) && fatPercent > 0;
+      fatReady = Number.isFinite(fatPercent);
     }
   }
 
@@ -852,7 +858,12 @@ export function computeFourComponent(
   const sumPercent = Number((fatPctRounded + musclePctRounded + bonePctRounded + residualPctRounded).toFixed(1));
   const unexplainedKg = Number((p.bodyMass - sumMassKg).toFixed(2));
   const unexplainedPercent = Number((100 - sumPercent).toFixed(1));
-  const outOfRangeMessage = muscleMassKg <= 0 ? "Masa muscular ≤ 0 (valor fuera de rango)" : void 0;
+  const outOfRangeMsgs: string[] = [];
+  if (fatMassKg <= 0) outOfRangeMsgs.push("Masa grasa ≤ 0 (valor fuera de rango)");
+  if (muscleMassKg <= 0) outOfRangeMsgs.push("Masa muscular ≤ 0 (valor fuera de rango)");
+  if (boneMassKg <= 0) outOfRangeMsgs.push("Masa ósea ≤ 0 (valor fuera de rango)");
+  if (residualMassKg <= 0) outOfRangeMsgs.push("Masa residual ≤ 0 (valor fuera de rango)");
+  const outOfRangeMessage = outOfRangeMsgs.length > 0 ? outOfRangeMsgs.join(" · ") : void 0;
 
   return {
     isComplete: true,
@@ -869,7 +880,7 @@ export function computeFourComponent(
     sumPercent,
     unexplainedKg,
     unexplainedPercent,
-    unexplainedExceeded: Math.abs(unexplainedPercent) > CONSTANTES.MODELO_4C.LIMITE_SIN_EXPLICAR_PORC,
+    unexplainedExceeded: Math.abs(unexplainedPercent) > CONSTANTES.MODELO_4C.LIMITE_SIN_EXPLICAR_PORC || outOfRangeMsgs.length > 0,
     sumThreeSkinfolds: sumThree,
     sumSixSkinfolds: sumSix,
     sumEightSkinfolds: sumEight,
@@ -984,8 +995,9 @@ export function computeFiveComponent(
   const rawResidualKg = (zResidual * K.RESIDUAL.PENDIENTE_MASA + K.RESIDUAL.INTERCEPTO_MASA) / Math.pow(sittingRatio, 3);
 
   const effectiveAge = getEffectiveChronologicalAge(p);
+  const assumedAdultSkinCsa = !isValidPositive(effectiveAge);
   const csaBySex = p.sex === "M" ? K.PIEL.CSA_HOMBRE_MAYOR_12 : K.PIEL.CSA_MUJER_MAYOR_12;
-  const csa = isValidPositive(effectiveAge) && effectiveAge < K.PIEL.EDAD_CORTE_CSA ? K.PIEL.CSA_MENOR_12 : csaBySex;
+  const csa = !assumedAdultSkinCsa && effectiveAge < K.PIEL.EDAD_CORTE_CSA ? K.PIEL.CSA_MENOR_12 : csaBySex;
   const sa = csa * Math.pow(p.bodyMass, K.PIEL.EXP_PESO_BSA) * Math.pow(p.stature, K.PIEL.EXP_ESTATURA_BSA) / K.PIEL.DIVISOR_BSA;
   const tsk = p.sex === "M" ? K.PIEL.ESPESOR_HOMBRE_MM : K.PIEL.ESPESOR_MUJER_MM;
   const rawSkinKg = sa * tsk * K.PIEL.DENSIDAD_PIEL;
@@ -1047,6 +1059,7 @@ export function computeFiveComponent(
     outOfRangeTissues,
     skinThickness: tsk,
     csaConstant: csa,
+    assumedAdultSkinCsa,
     zAdipose: Number(zAdipose.toFixed(2)),
     zMuscle: Number(zMuscle.toFixed(2)),
     zBone: Number(zBone.toFixed(2)),
@@ -1100,9 +1113,9 @@ export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
   const subscapular = p.subscapular || 0;
   const supraspinale = p.supraspinale || 0;
   const sum3 = triceps + subscapular + supraspinale;
-  const spc = sum3 * (170.18 / p.stature);
-  let endo = -.7182 + .1451 * spc - 68e-5 * Math.pow(spc, 2) + 14e-7 * Math.pow(spc, 3);
-  endo = Math.max(.1, endo);
+  const spc = sum3 * (CONSTANTES.PHANTOM.ESTATURA_CM / p.stature);
+  const endoRaw = -.7182 + .1451 * spc - 68e-5 * Math.pow(spc, 2) + 14e-7 * Math.pow(spc, 3);
+  const endo = Math.max(.1, endoRaw);
   const dh = p.humeral || 0;
   const df = p.femoral || 0;
   const armFlexed = p.armFlexedGirth || 0;
@@ -1111,23 +1124,27 @@ export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
   const bc = Math.max(0, armFlexed - triceps / 10);
   const pnc = Math.max(0, calfGirth - medialCalf / 10);
   const stature = p.stature || 0;
-  let meso = .858 * dh + .601 * df + .188 * bc + .161 * pnc - stature * .131 + 4.5;
-  meso = Math.max(.1, meso);
+  const mesoRaw = .858 * dh + .601 * df + .188 * bc + .161 * pnc - stature * .131 + 4.5;
+  const meso = Math.max(.1, mesoRaw);
   const hwr = stature / Math.cbrt(p.bodyMass);
   const S = CONSTANTES.SOMATOTIPO;
-  let ecto = .1;
+  let ectoRaw = .1;
   let ipCondition = `< ${S.UMBRAL_ECTO_BAJO_HWR}`;
   if (hwr >= S.UMBRAL_ECTO_ALTO_HWR) {
-    ecto = hwr * .732 - 28.58;
+    ectoRaw = hwr * .732 - 28.58;
     ipCondition = `>= ${S.UMBRAL_ECTO_ALTO_HWR}`;
   } else if (hwr >= S.UMBRAL_ECTO_BAJO_HWR) {
-    ecto = hwr * .463 - 17.63;
+    ectoRaw = hwr * .463 - 17.63;
     ipCondition = `${S.UMBRAL_ECTO_BAJO_HWR} - ${S.UMBRAL_ECTO_ALTO_HWR}`;
   } else {
-    ecto = .1;
+    ectoRaw = .1;
     ipCondition = `< ${S.UMBRAL_ECTO_BAJO_HWR}`;
   }
-  ecto = Math.max(.1, ecto);
+  const ecto = Math.max(.1, ectoRaw);
+  const outOfRangeComponents: string[] = [];
+  if (endoRaw <= 0) outOfRangeComponents.push("Endomorfia");
+  if (mesoRaw <= 0) outOfRangeComponents.push("Mesomorfia");
+  if (ectoRaw <= 0) outOfRangeComponents.push("Ectomorfia");
   const x = ecto - endo;
   const y = 2 * meso - (endo + ecto);
   const endomorphy = Number(endo.toFixed(1));
@@ -1148,8 +1165,11 @@ export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
     if (Math.abs(mesoT - endoT) <= 5) classification = "Ectomorfo balanceado";else if (mesoT > endoT) classification = "Meso-Ectomorfo";else classification = "Endo-Ectomorfo";
   }
   return {
+    endo_raw: Number(endoRaw.toFixed(3)),
+    meso_raw: Number(mesoRaw.toFixed(3)),
     endomorphy,
     mesomorphy,
+    ecto_raw: Number(ectoRaw.toFixed(3)),
     ectomorphy,
     x: Number(x.toFixed(2)),
     y: Number(y.toFixed(2)),
@@ -1162,6 +1182,7 @@ export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
     dh: Number(dh.toFixed(2)),
     df: Number(df.toFixed(2)),
     ipCondition,
+    outOfRangeComponents,
     isComplete: true,
     missingFields: []
   };
@@ -2123,7 +2144,7 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
 */
 export function syncLandmarksFromIsak(p: IsakProfile): Record<LandmarkId, Point2D> {
   const stature = p.stature || 0;
-  if (stature < 100) return {
+  if (stature < CONSTANTES.VALIDACION.BASICAS.stature.min) return {
     N: {
       x: 0,
       y: Number(stature.toFixed(1))

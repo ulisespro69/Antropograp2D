@@ -182,6 +182,7 @@ export interface FiveComponentResult {
   imo: number;
   ima: number;
   sum6Skinfolds: number;
+  assumedAdultSkinCsa?: boolean;
   isValid: boolean;
   missingFields: string[];
 }

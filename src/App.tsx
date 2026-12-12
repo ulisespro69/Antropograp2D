@@ -8,9 +8,12 @@ import { MeasurementsPanel, PanelTabId, SessionExtrasSnapshot } from './componen
 import { SplashCurtain } from './components/SplashCurtain';
 import {
   AnthropometricPreset,
+  EthnicityType,
   IsakProfile,
   LandmarkId,
   Point2D,
+  SlaughterEthnicity,
+  SlaughterMaturationStage,
 } from './types/anthropometry';
 import { ANTHROPOMETRIC_PRESETS, DEFAULT_LANDMARKS } from './utils/presets';
 import { DEFAULT_ISAK_PROFILE, syncLandmarksFromIsak } from './utils/isakCalculations';
@@ -34,6 +37,15 @@ export interface LoadedSessionState {
   selectedSportId?: string;
   isCustomSport?: boolean;
   customSportData?: CustomSportSnapshot;
+  selectedFatFormulaId?: string;
+  slaughterEthnicity?: SlaughterEthnicity;
+  slaughterMaturation?: SlaughterMaturationStage;
+  useLeeFormula?: boolean;
+  ethnicityLee?: EthnicityType;
+  normalizeKerrToWeight?: boolean;
+  benchSittingDeducted?: boolean;
+  benchShoulderDeducted?: boolean;
+  benchIlioAdded?: boolean;
 }
 
 export default function App() {
@@ -95,11 +107,30 @@ export default function App() {
   const dimensions = useMemo(() => {
     return computeBodyDimensions(landmarks, depths);
   }, [landmarks]);
+  const GEOMETRIC_PROFILE_KEYS: (keyof IsakProfile)[] = [
+    "stature",
+    "sittingHeight",
+    "sittingShoulderHeight",
+    "biacromial",
+    "biiliocristal",
+    "acromialeRadiale",
+    "radialeStylion",
+    "midstylionDactylion",
+    "trochantericHeight",
+    "trochTibialeLat",
+    "tibialeLatHeight",
+    "footLength"
+  ];
   const handleIsakProfileChange = (newProfile: IsakProfile) => {
+    const geometricChanged = GEOMETRIC_PROFILE_KEYS.some(
+      k => Number(newProfile[k] || 0) !== Number(isakProfile[k] || 0)
+    );
     setIsakProfile(newProfile);
     setSelectedPresetId("custom");
-    const synced = syncLandmarksFromIsak(newProfile);
-    setLandmarks(synced);
+    if (geometricChanged) {
+      const synced = syncLandmarksFromIsak(newProfile);
+      setLandmarks(synced);
+    }
   };
   const handleLandmarksChange = (newLandmarks: Record<LandmarkId, Point2D>) => {
     setLandmarks(newLandmarks);
@@ -123,6 +154,20 @@ export default function App() {
       ...preset.landmarks
     });
     setSelectedPresetId(preset.id);
+    setLoadedSession({
+      nonce: Date.now(),
+      trialInputs: {},
+      trialProfileMode: preset.id === "adult-standard" ? "restricted" : "complete",
+      selectedFatFormulaId: "faulkner",
+      slaughterEthnicity: "white",
+      slaughterMaturation: "auto",
+      useLeeFormula: false,
+      ethnicityLee: "caucasian",
+      normalizeKerrToWeight: false,
+      benchSittingDeducted: false,
+      benchShoulderDeducted: false,
+      benchIlioAdded: false
+    });
     gridCanvasRef.current?.fitToScreen();
   };
   const handleReset = () => {
@@ -134,6 +179,20 @@ export default function App() {
       ...std.landmarks
     });
     setSelectedPresetId(std.id);
+    setLoadedSession({
+      nonce: Date.now(),
+      trialInputs: {},
+      trialProfileMode: "restricted",
+      selectedFatFormulaId: "faulkner",
+      slaughterEthnicity: "white",
+      slaughterMaturation: "auto",
+      useLeeFormula: false,
+      ethnicityLee: "caucasian",
+      normalizeKerrToWeight: false,
+      benchSittingDeducted: false,
+      benchShoulderDeducted: false,
+      benchIlioAdded: false
+    });
     gridCanvasRef.current?.fitToScreen();
   };
   const [mobileView, setMobileView] = useState<'canvas' | 'panel'>("canvas");
@@ -168,7 +227,16 @@ export default function App() {
       trialInputs: {},
       trialProfileMode: "restricted",
       selectedSportId: "soccer",
-      isCustomSport: false
+      isCustomSport: false,
+      selectedFatFormulaId: "faulkner",
+      slaughterEthnicity: "white",
+      slaughterMaturation: "auto",
+      useLeeFormula: false,
+      ethnicityLee: "caucasian",
+      normalizeKerrToWeight: false,
+      benchSittingDeducted: false,
+      benchShoulderDeducted: false,
+      benchIlioAdded: false
     });
     setNewFileModalOpen(false);
     setTabTrigger({
@@ -206,7 +274,16 @@ export default function App() {
         trialProfileMode: record.trialProfileMode || "restricted",
         selectedSportId: record.selectedSportId || "soccer",
         isCustomSport: record.isCustomSport || false,
-        customSportData: record.customSportData
+        customSportData: record.customSportData,
+        selectedFatFormulaId: record.selectedFatFormulaId || "faulkner",
+        slaughterEthnicity: record.slaughterEthnicity || "white",
+        slaughterMaturation: record.slaughterMaturation || "auto",
+        useLeeFormula: Boolean(record.useLeeFormula),
+        ethnicityLee: record.ethnicityLee || "caucasian",
+        normalizeKerrToWeight: Boolean(record.normalizeKerrToWeight),
+        benchSittingDeducted: false,
+        benchShoulderDeducted: false,
+        benchIlioAdded: false
       });
       setTabTrigger({
         tab: "trials",
@@ -220,6 +297,7 @@ export default function App() {
       const merged = {
         ...DEFAULT_ISAK_PROFILE,
         ...record.isakProfile,
+        sittingHeightEstimated: Boolean(record.isakProfile.sittingHeightEstimated),
         athleteName: targetName,
         evaluationNumber: resolvedEvalNum
       };
@@ -235,7 +313,16 @@ export default function App() {
         trialProfileMode: record.trialProfileMode || "restricted",
         selectedSportId: record.selectedSportId || "soccer",
         isCustomSport: record.isCustomSport || false,
-        customSportData: record.customSportData
+        customSportData: record.customSportData,
+        selectedFatFormulaId: record.selectedFatFormulaId || "faulkner",
+        slaughterEthnicity: record.slaughterEthnicity || "white",
+        slaughterMaturation: record.slaughterMaturation || "auto",
+        useLeeFormula: Boolean(record.useLeeFormula),
+        ethnicityLee: record.ethnicityLee || "caucasian",
+        normalizeKerrToWeight: Boolean(record.normalizeKerrToWeight),
+        benchSittingDeducted: Boolean(record.benchSittingDeducted),
+        benchShoulderDeducted: Boolean(record.benchShoulderDeducted),
+        benchIlioAdded: Boolean(record.benchIlioAdded)
       });
       setMobileView("panel");
       setTimeout(() => {
@@ -308,6 +395,15 @@ export default function App() {
       selectedSportId: extras.selectedSportId,
       isCustomSport: extras.isCustomSport,
       customSportData: extras.customSportData,
+      selectedFatFormulaId: extras.selectedFatFormulaId,
+      slaughterEthnicity: extras.slaughterEthnicity,
+      slaughterMaturation: extras.slaughterMaturation,
+      useLeeFormula: extras.useLeeFormula,
+      ethnicityLee: extras.ethnicityLee,
+      normalizeKerrToWeight: extras.normalizeKerrToWeight,
+      benchSittingDeducted: extras.benchSittingDeducted,
+      benchShoulderDeducted: extras.benchShoulderDeducted,
+      benchIlioAdded: extras.benchIlioAdded,
       summary: {
         bodyMass: updatedProfile.bodyMass,
         stature: updatedProfile.stature

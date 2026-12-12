@@ -1,5 +1,5 @@
 import { PhvResult } from '../types/anthropometry';
-import { CONSTANTES } from './isakCalculations';
+import { CONSTANTES, getEffectiveChronologicalAge } from './isakCalculations';
 export type { PhvResult };
 
 export interface PhvInput {
@@ -25,15 +25,11 @@ const isPositiveFinite = (v: unknown): v is number =>
 export function computePhv(input: PhvInput): PhvResult {
   const M = CONSTANTES.MIRWALD_2002;
   const sex = input.sex === 'F' ? 'F' : input.sex === 'M' ? 'M' : null;
-  let age = input.age;
-  if (input.measurementDate && input.birthDate) {
-    const m = new Date(input.measurementDate);
-    const b = new Date(input.birthDate);
-    if (!isNaN(m.getTime()) && !isNaN(b.getTime())) {
-      const diffMs = m.getTime() - b.getTime();
-      if (diffMs >= 0) age = Number((diffMs / 315576e5).toFixed(2));
-    }
-  }
+  const age = getEffectiveChronologicalAge({
+    age: input.age ?? 0,
+    measurementDate: input.measurementDate ?? '',
+    birthDate: input.birthDate ?? ''
+  });
 
   const missingFields: string[] = [];
   if (!sex) missingFields.push('Sexo');

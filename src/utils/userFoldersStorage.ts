@@ -1,5 +1,13 @@
 import JSZip from 'jszip';
-import { BodyDimensions, IsakProfile, LandmarkId, Point2D } from '../types/anthropometry';
+import {
+  BodyDimensions,
+  EthnicityType,
+  IsakProfile,
+  LandmarkId,
+  Point2D,
+  SlaughterEthnicity,
+  SlaughterMaturationStage,
+} from '../types/anthropometry';
 import {
   DEFAULT_ISAK_PROFILE,
   FatFormulaResult,
@@ -33,6 +41,15 @@ export interface UserEvaluationRecord {
   selectedSportId?: string;
   isCustomSport?: boolean;
   customSportData?: CustomSportSnapshot;
+  selectedFatFormulaId?: string;
+  slaughterEthnicity?: SlaughterEthnicity;
+  slaughterMaturation?: SlaughterMaturationStage;
+  useLeeFormula?: boolean;
+  ethnicityLee?: EthnicityType;
+  normalizeKerrToWeight?: boolean;
+  benchSittingDeducted?: boolean;
+  benchShoulderDeducted?: boolean;
+  benchIlioAdded?: boolean;
   notes?: string;
   summary?: {
     bodyMass: number;
@@ -152,6 +169,15 @@ export interface BuildUserJsonParams {
   selectedSportId?: string;
   isCustomSport?: boolean;
   customSportData?: CustomSportSnapshot;
+  selectedFatFormulaId?: string;
+  slaughterEthnicity?: SlaughterEthnicity;
+  slaughterMaturation?: SlaughterMaturationStage;
+  useLeeFormula?: boolean;
+  ethnicityLee?: EthnicityType;
+  normalizeKerrToWeight?: boolean;
+  benchSittingDeducted?: boolean;
+  benchShoulderDeducted?: boolean;
+  benchIlioAdded?: boolean;
   notes?: string;
   fatFormulas?: FatFormulaResult[];
   fourComponent?: FourComponentCalcResult;
@@ -167,7 +193,7 @@ export function buildUserJsonObject(params: BuildUserJsonParams) {
   };
   return {
     app: "Antropograp2D - Evaluación Antropométrica",
-    schemaVersion: "2.0",
+    schemaVersion: "2.1",
     evaluationDate: profileWithName.measurementDate || new Date().toISOString().slice(0, 10),
     athleteProfile: {
       athleteName: cleanName,
@@ -186,6 +212,15 @@ export function buildUserJsonObject(params: BuildUserJsonParams) {
     selectedSportId: params.selectedSportId,
     isCustomSport: params.isCustomSport,
     customSportData: params.customSportData,
+    selectedFatFormulaId: params.selectedFatFormulaId,
+    slaughterEthnicity: params.slaughterEthnicity,
+    slaughterMaturation: params.slaughterMaturation,
+    useLeeFormula: params.useLeeFormula,
+    ethnicityLee: params.ethnicityLee,
+    normalizeKerrToWeight: params.normalizeKerrToWeight,
+    benchSittingDeducted: params.benchSittingDeducted,
+    benchShoulderDeducted: params.benchShoulderDeducted,
+    benchIlioAdded: params.benchIlioAdded,
     notes: params.notes,
     fatFormulas: params.fatFormulas?.map(f => ({
       id: f.id,
@@ -237,6 +272,15 @@ export async function downloadGeneralFolderZip(store: GeneralFolderStore): Promi
         selectedSportId: rec.selectedSportId,
         isCustomSport: rec.isCustomSport,
         customSportData: rec.customSportData,
+        selectedFatFormulaId: rec.selectedFatFormulaId,
+        slaughterEthnicity: rec.slaughterEthnicity,
+        slaughterMaturation: rec.slaughterMaturation,
+        useLeeFormula: rec.useLeeFormula,
+        ethnicityLee: rec.ethnicityLee,
+        normalizeKerrToWeight: rec.normalizeKerrToWeight,
+        benchSittingDeducted: rec.benchSittingDeducted,
+        benchShoulderDeducted: rec.benchShoulderDeducted,
+        benchIlioAdded: rec.benchIlioAdded,
         notes: rec.notes,
         followUpHistory: folder.records
       });
@@ -253,7 +297,14 @@ export function parseSingleJsonObjectToRecords(rawObj: unknown, fallbackName: st
   if (Array.isArray(obj.folders)) {
     const all: UserEvaluationRecord[] = [];
     obj.folders.forEach((f: any) => {
-      if (Array.isArray(f.records)) f.records.forEach((r: UserEvaluationRecord) => all.push(r));
+      if (Array.isArray(f.records)) f.records.forEach((r: UserEvaluationRecord) => all.push({
+        ...r,
+        isakProfile: {
+          ...DEFAULT_ISAK_PROFILE,
+          ...r.isakProfile,
+          sittingHeightEstimated: Boolean(r.isakProfile?.sittingHeightEstimated)
+        }
+      }));
     });
     return all;
   }
@@ -261,16 +312,17 @@ export function parseSingleJsonObjectToRecords(rawObj: unknown, fallbackName: st
     const rawProfile = obj.isakProfile;
     const athleteMeta = obj.athleteProfile || {};
     const inferredName = typeof rawProfile.athleteName === "string" && rawProfile.athleteName.trim() || typeof athleteMeta.athleteName === "string" && athleteMeta.athleteName.trim() || fallbackName;
-    const mergedProfile = {
+    const mergedProfile: IsakProfile = {
       ...DEFAULT_ISAK_PROFILE,
       ...rawProfile,
+      sittingHeightEstimated: Boolean(rawProfile.sittingHeightEstimated),
       athleteName: inferredName
     };
     const landmarksRaw = obj.landmarks2D && typeof obj.landmarks2D === "object" ? obj.landmarks2D : {
       ...DEFAULT_LANDMARKS
     };
     const evalDate = mergedProfile.measurementDate || (typeof obj.evaluationDate === "string" ? obj.evaluationDate.slice(0, 10) : "") || new Date().toISOString().slice(0, 10);
-    const primaryRecord = {
+    const primaryRecord: UserEvaluationRecord = {
       id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       savedAt: new Date().toISOString(),
       evaluationDate: evalDate,
@@ -282,14 +334,38 @@ export function parseSingleJsonObjectToRecords(rawObj: unknown, fallbackName: st
       selectedSportId: typeof obj.selectedSportId === "string" ? obj.selectedSportId : void 0,
       isCustomSport: typeof obj.isCustomSport === "boolean" ? obj.isCustomSport : void 0,
       customSportData: obj.customSportData && typeof obj.customSportData === "object" ? obj.customSportData : void 0,
+      selectedFatFormulaId: typeof obj.selectedFatFormulaId === "string" ? obj.selectedFatFormulaId : void 0,
+      slaughterEthnicity: obj.slaughterEthnicity === "white" || obj.slaughterEthnicity === "black" ? obj.slaughterEthnicity : void 0,
+      slaughterMaturation: obj.slaughterMaturation === "auto" || obj.slaughterMaturation === "prepuber" || obj.slaughterMaturation === "puber" || obj.slaughterMaturation === "pospuber" ? obj.slaughterMaturation : void 0,
+      useLeeFormula: typeof obj.useLeeFormula === "boolean" ? obj.useLeeFormula : void 0,
+      ethnicityLee: obj.ethnicityLee === "caucasian" || obj.ethnicityLee === "african" || obj.ethnicityLee === "asian" ? obj.ethnicityLee : void 0,
+      normalizeKerrToWeight: typeof obj.normalizeKerrToWeight === "boolean" ? obj.normalizeKerrToWeight : void 0,
+      benchSittingDeducted: typeof obj.benchSittingDeducted === "boolean" ? obj.benchSittingDeducted : void 0,
+      benchShoulderDeducted: typeof obj.benchShoulderDeducted === "boolean" ? obj.benchShoulderDeducted : void 0,
+      benchIlioAdded: typeof obj.benchIlioAdded === "boolean" ? obj.benchIlioAdded : void 0,
       notes: typeof obj.notes === "string" ? obj.notes : void 0,
       summary: {
         bodyMass: mergedProfile.bodyMass,
         stature: mergedProfile.stature
       }
     };
-    const history: UserEvaluationRecord[] = Array.isArray(obj.followUpHistory) ? obj.followUpHistory : [];
-    if (history.length > 0) return history.some(h => h.evaluationDate === primaryRecord.evaluationDate) ? history : [...history, primaryRecord];
+    const history: UserEvaluationRecord[] = Array.isArray(obj.followUpHistory)
+      ? obj.followUpHistory.map((h: UserEvaluationRecord) => ({
+          ...h,
+          isakProfile: {
+            ...DEFAULT_ISAK_PROFILE,
+            ...h.isakProfile,
+            sittingHeightEstimated: Boolean(h.isakProfile?.sittingHeightEstimated)
+          }
+        }))
+      : [];
+    if (history.length > 0) {
+      const hasMatchingDate = history.some(h => h.evaluationDate === primaryRecord.evaluationDate);
+      if (hasMatchingDate) {
+        return history.map(h => h.evaluationDate === primaryRecord.evaluationDate ? { ...h, ...primaryRecord, id: h.id || primaryRecord.id } : h);
+      }
+      return [...history, primaryRecord];
+    }
     return [primaryRecord];
   }
   return [];

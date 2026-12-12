@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { Maximize2, Move, ZoomIn, ZoomOut } from 'lucide-react';
 import { IsakProfile, LandmarkId, Point2D } from '../types/anthropometry';
+import { CONSTANTES } from '../utils/isakCalculations';
 
 export interface GridCanvasRef {
   fitToScreen: () => void;
@@ -168,7 +169,7 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     } = containerRef.current.getBoundingClientRect();
     if (width <= 0 || height <= 0) return;
     const isCompact = width < 520;
-    const modelHeightCm = Math.max(175, landmarks.N.y) + (isCompact ? 55 : 48);
+    const modelHeightCm = Math.max(95, landmarks.N.y) + (isCompact ? 55 : 48);
     const modelWidthCm = isCompact ? 175 : 150;
     const vScale = height * (isCompact ? .72 : .7) / modelHeightCm;
     const hScale = width * (isCompact ? .84 : .76) / modelWidthCm;
@@ -318,7 +319,9 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
       ctx.lineTo(x - 8, origin.sy + 8);
     }
     ctx.stroke();
-    if (!(landmarks.N.y >= 120 && landmarks.N.y <= 230)) return;
+    const minStatureRender = CONSTANTES.VALIDACION.BASICAS.stature.min;
+    const maxStatureRender = CONSTANTES.VALIDACION.BASICAS.stature.max;
+    if (!(landmarks.N.y >= minStatureRender && landmarks.N.y <= maxStatureRender)) return;
     const pts = landmarks;
     const sN = worldToScreen(pts.N.x, pts.N.y, width, height);
     const sA = worldToScreen(pts.A.x, pts.A.y, width, height);
@@ -378,29 +381,40 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     if (showDimensions) {
       const p = isakProfile;
       const valStature = p?.stature && p.stature > 0 ? p.stature : pts.N.y;
-      const valBiacromial = p?.biacromial && p.biacromial > 0 ? p.biacromial : Math.abs(pts.B.x - pts.A.x);
-      const valBiiliocristal = p?.biiliocristal && p.biiliocristal > 0 ? p.biiliocristal : Math.abs(pts.D.x - pts.C.x);
-      const valShoulderSitting = p?.sittingShoulderHeight && p.sittingShoulderHeight > 0 ? p.sittingShoulderHeight : Math.abs(pts.A.y - pts.C.y);
-      const valArm = p?.acromialeRadiale && p.acromialeRadiale > 0 ? p.acromialeRadiale : Math.hypot(pts.E.x - pts.A.x, pts.E.y - pts.A.y);
-      const valForearmHand = p?.radialeStylion && p?.midstylionDactylion && p.radialeStylion + p.midstylionDactylion > 0 ? p.radialeStylion + p.midstylionDactylion : Math.hypot(pts.G.x - pts.E.x, pts.G.y - pts.E.y);
-      const valThigh = p?.trochTibialeLat && p.trochTibialeLat > 0 ? p.trochTibialeLat : Math.hypot(pts.I.x - pts.C.x, pts.I.y - pts.C.y);
-      const valTibiale = p?.tibialeLatHeight && p.tibialeLatHeight > 0 ? p.tibialeLatHeight : pts.I.y;
-      const valFoot = p?.footLength && p.footLength > 0 ? p.footLength : Math.abs(pts.K.x - pts.M_L.x);
       const maxX = Math.max(sB.sx, sF.sx, sH.sx, sD.sx) + 42;
-      drawVerticalDimension(ctx, maxX, sN.sy, origin.sy, `N-M: ${valStature.toFixed(1)} cm (Estatura)`, "#0284c7");
-      drawDimensionLine(ctx, sA.sx, sA.sy - 22, sB.sx, sB.sy - 22, `A-B: ${valBiacromial.toFixed(1)} cm (Biacromial)`, "#0284c7");
-      drawDimensionLine(ctx, sC.sx, sC.sy, sD.sx, sD.sy, `C-D: ${valBiiliocristal.toFixed(1)} cm (Biiliocristal)`, "#0284c7");
-      const minX = Math.min(sA.sx, sC.sx) - 24;
-      drawVerticalDimension(ctx, minX, sA.sy, sC.sy, `A-C: ${valShoulderSitting.toFixed(1)} cm (Hombro sentado)`, "#0284c7");
-      drawDimensionBadge(ctx, (sA.sx + sE.sx) / 2 - 24, (sA.sy + sE.sy) / 2, "A-E", `${valArm.toFixed(1)} cm`);
-      drawDimensionBadge(ctx, (sB.sx + sF.sx) / 2 + 24, (sB.sy + sF.sy) / 2, "B-F", `${valArm.toFixed(1)} cm`);
-      drawDimensionBadge(ctx, (sE.sx + sG.sx) / 2 - 26, (sE.sy + sG.sy) / 2, "E-G", `${valForearmHand.toFixed(1)} cm`);
-      drawDimensionBadge(ctx, (sF.sx + sH.sx) / 2 + 26, (sF.sy + sH.sy) / 2, "F-H", `${valForearmHand.toFixed(1)} cm`);
-      drawDimensionBadge(ctx, (sC.sx + sI.sx) / 2 - 24, (sC.sy + sI.sy) / 2, "C-I", `${valThigh.toFixed(1)} cm`);
-      drawDimensionBadge(ctx, (sD.sx + sJ.sx) / 2 + 24, (sD.sy + sJ.sy) / 2, "D-J", `${valThigh.toFixed(1)} cm`);
-      drawDimensionBadge(ctx, (sI.sx + sK.sx) / 2 - 24, (sI.sy + sK.sy) / 2, "I-K", `${valTibiale.toFixed(1)} cm`);
-      drawDimensionBadge(ctx, (sJ.sx + sL.sx) / 2 + 24, (sJ.sy + sL.sy) / 2, "J-L", `${valTibiale.toFixed(1)} cm`);
-      drawDimensionBadge(ctx, (sML.sx + sK.sx) / 2, sML.sy + 18, "M", `${valFoot.toFixed(1)} cm (Pie)`);
+      if (!p || p.stature > 0) {
+        drawVerticalDimension(ctx, maxX, sN.sy, origin.sy, `N-M: ${valStature.toFixed(1)} cm (Estatura)`, "#0284c7");
+      }
+      if (p?.biacromial && p.biacromial > 0) {
+        drawDimensionLine(ctx, sA.sx, sA.sy - 22, sB.sx, sB.sy - 22, `A-B: ${p.biacromial.toFixed(1)} cm (Biacromial)`, "#0284c7");
+      }
+      if (p?.biiliocristal && p.biiliocristal > 0) {
+        drawDimensionLine(ctx, sC.sx, sC.sy, sD.sx, sD.sy, `C-D: ${p.biiliocristal.toFixed(1)} cm (Biiliocristal)`, "#0284c7");
+      }
+      if (p?.sittingShoulderHeight && p.sittingShoulderHeight > 0) {
+        const minX = Math.min(sA.sx, sC.sx) - 24;
+        drawVerticalDimension(ctx, minX, sA.sy, sC.sy, `A-C: ${p.sittingShoulderHeight.toFixed(1)} cm (Hombro sentado)`, "#0284c7");
+      }
+      if (p?.acromialeRadiale && p.acromialeRadiale > 0) {
+        drawDimensionBadge(ctx, (sA.sx + sE.sx) / 2 - 24, (sA.sy + sE.sy) / 2, "A-E", `${p.acromialeRadiale.toFixed(1)} cm`);
+        drawDimensionBadge(ctx, (sB.sx + sF.sx) / 2 + 24, (sB.sy + sF.sy) / 2, "B-F", `${p.acromialeRadiale.toFixed(1)} cm`);
+      }
+      if ((p?.radialeStylion || 0) + (p?.midstylionDactylion || 0) > 0) {
+        const valForearmHand = (p?.radialeStylion || 0) + (p?.midstylionDactylion || 0);
+        drawDimensionBadge(ctx, (sE.sx + sG.sx) / 2 - 26, (sE.sy + sG.sy) / 2, "E-G", `${valForearmHand.toFixed(1)} cm`);
+        drawDimensionBadge(ctx, (sF.sx + sH.sx) / 2 + 26, (sF.sy + sH.sy) / 2, "F-H", `${valForearmHand.toFixed(1)} cm`);
+      }
+      if (p?.trochTibialeLat && p.trochTibialeLat > 0) {
+        drawDimensionBadge(ctx, (sC.sx + sI.sx) / 2 - 24, (sC.sy + sI.sy) / 2, "C-I", `${p.trochTibialeLat.toFixed(1)} cm`);
+        drawDimensionBadge(ctx, (sD.sx + sJ.sx) / 2 + 24, (sD.sy + sJ.sy) / 2, "D-J", `${p.trochTibialeLat.toFixed(1)} cm`);
+      }
+      if (p?.tibialeLatHeight && p.tibialeLatHeight > 0) {
+        drawDimensionBadge(ctx, (sI.sx + sK.sx) / 2 - 24, (sI.sy + sK.sy) / 2, "I-K", `${p.tibialeLatHeight.toFixed(1)} cm`);
+        drawDimensionBadge(ctx, (sJ.sx + sL.sx) / 2 + 24, (sJ.sy + sL.sy) / 2, "J-L", `${p.tibialeLatHeight.toFixed(1)} cm`);
+      }
+      if (p?.footLength && p.footLength > 0) {
+        drawDimensionBadge(ctx, (sML.sx + sK.sx) / 2, sML.sy + 18, "M", `${p.footLength.toFixed(1)} cm (Pie)`);
+      }
     }
     const landmarkList: LandmarkId[] = ["N", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "M_L", "M_R", "K", "L"];
     const screenPoints: Record<LandmarkId, { sx: number; sy: number }> = {
@@ -594,7 +608,7 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     const rect = canvasRef.current.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
-    if (landmarks.N.y < 120 || landmarks.N.y > 230) {
+    if (landmarks.N.y < CONSTANTES.VALIDACION.BASICAS.stature.min || landmarks.N.y > CONSTANTES.VALIDACION.BASICAS.stature.max) {
       setHoveredPoint(null);
       if (isPanning) setPan({
         x: e.clientX - panStart.x,
@@ -677,5 +691,5 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
     setIsPanning(false);
     pinchStartDistRef.current = null;
   };
-  return <div ref={containerRef} className="relative w-full h-full flex flex-col select-none overflow-hidden touch-none">{landmarks.N.y >= 120 && landmarks.N.y <= 230 && <div className="hidden sm:flex absolute bottom-3 left-3 z-10 pointer-events-none items-center gap-2 text-[11px] text-slate-600 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md border border-slate-200 shadow-xs max-w-[calc(100%-175px)] lg:max-w-[calc(100%-24px)]"><Move className="w-3.5 h-3.5 text-sky-600 shrink-0" /><span className="leading-snug">{showPoints ? "Puntos A-N calculados desde los datos · Arrastra para mover · Rueda o pellizco: Zoom" : "Puntos ocultos · Arrastra para mover lienzo · Rueda o pellizco: Zoom"}</span></div>}<div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-sm p-1 rounded-lg border border-slate-200 shadow-sm sm:hidden"><button onClick={() => setZoom(z => Math.max(z / 1.25, .05))} className="w-9 h-9 flex items-center justify-center rounded-md bg-slate-50 active:bg-slate-200 text-slate-700" title="Alejar zoom" aria-label="Alejar zoom"><ZoomOut className="w-4 h-4 text-sky-600" /></button><span className="text-[11px] font-mono font-bold text-slate-700 px-1.5 tabular-nums">{Math.round(zoom * 100)}%</span><button onClick={() => setZoom(z => Math.min(z * 1.25, 5))} className="w-9 h-9 flex items-center justify-center rounded-md bg-slate-50 active:bg-slate-200 text-slate-700" title="Acercar zoom" aria-label="Acercar zoom"><ZoomIn className="w-4 h-4 text-sky-600" /></button><button onClick={fitToModel} className="w-9 h-9 flex items-center justify-center rounded-md bg-sky-50 active:bg-sky-100 text-sky-700 ml-0.5 border border-sky-200" title="Ajustar a pantalla" aria-label="Ajustar a pantalla"><Maximize2 className="w-3.5 h-3.5" /></button></div><canvas ref={canvasRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={handleWheel} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} className={`w-full h-full flex-1 touch-none ${isPanning ? "cursor-grabbing" : "cursor-default"}`} /></div>;
+  return <div ref={containerRef} className="relative w-full h-full flex flex-col select-none overflow-hidden touch-none">{landmarks.N.y >= CONSTANTES.VALIDACION.BASICAS.stature.min && landmarks.N.y <= CONSTANTES.VALIDACION.BASICAS.stature.max && <div className="hidden sm:flex absolute bottom-3 left-3 z-10 pointer-events-none items-center gap-2 text-[11px] text-slate-600 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md border border-slate-200 shadow-xs max-w-[calc(100%-175px)] lg:max-w-[calc(100%-24px)]"><Move className="w-3.5 h-3.5 text-sky-600 shrink-0" /><span className="leading-snug">{showPoints ? "Puntos A-N calculados desde los datos · Arrastra para mover · Rueda o pellizco: Zoom" : "Puntos ocultos · Arrastra para mover lienzo · Rueda o pellizco: Zoom"}</span></div>}<div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1 bg-white/95 backdrop-blur-sm p-1 rounded-lg border border-slate-200 shadow-sm sm:hidden"><button onClick={() => setZoom(z => Math.max(z / 1.25, .05))} className="w-9 h-9 flex items-center justify-center rounded-md bg-slate-50 active:bg-slate-200 text-slate-700" title="Alejar zoom" aria-label="Alejar zoom"><ZoomOut className="w-4 h-4 text-sky-600" /></button><span className="text-[11px] font-mono font-bold text-slate-700 px-1.5 tabular-nums">{Math.round(zoom * 100)}%</span><button onClick={() => setZoom(z => Math.min(z * 1.25, 5))} className="w-9 h-9 flex items-center justify-center rounded-md bg-slate-50 active:bg-slate-200 text-slate-700" title="Acercar zoom" aria-label="Acercar zoom"><ZoomIn className="w-4 h-4 text-sky-600" /></button><button onClick={fitToModel} className="w-9 h-9 flex items-center justify-center rounded-md bg-sky-50 active:bg-sky-100 text-sky-700 ml-0.5 border border-sky-200" title="Ajustar a pantalla" aria-label="Ajustar a pantalla"><Maximize2 className="w-3.5 h-3.5" /></button></div><canvas ref={canvasRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={handleWheel} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} className={`w-full h-full flex-1 touch-none ${isPanning ? "cursor-grabbing" : "cursor-default"}`} /></div>;
 });

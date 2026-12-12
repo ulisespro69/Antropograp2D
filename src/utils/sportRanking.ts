@@ -28,6 +28,7 @@ export interface SomatotypeValues {
   ectomorphy: number;
   x: number;
   y: number;
+  isComplete?: boolean;
 }
 
 export type SportReadinessStatus = 'ideal' | 'potential' | null;
@@ -399,6 +400,7 @@ export function computeSportRanking(params: {
     .map((idx) => idx.shortLabel);
 
   const hasSomatotype =
+    somatotype.isComplete !== false &&
     (somatotype.endomorphy > 0 || somatotype.mesomorphy > 0 || somatotype.ectomorphy > 0) &&
     Number.isFinite(somatotype.x) &&
     Number.isFinite(somatotype.y);

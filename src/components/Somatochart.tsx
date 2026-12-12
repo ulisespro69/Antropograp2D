@@ -24,6 +24,8 @@ export const Somatochart: React.FC<SomatochartProps> = ({
   const athleteScreenX = centerX + athX * scaleX;
   const athleteScreenY = centerY - athY * scaleY;
   const hasValidCoords =
+    Boolean(somatotype?.classification) &&
+    somatotype.classification !== 'Esperando datos' &&
     typeof somatotype?.x === 'number' &&
     typeof somatotype?.y === 'number' &&
     !isNaN(somatotype.x) &&

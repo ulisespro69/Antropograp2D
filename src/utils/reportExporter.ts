@@ -1059,15 +1059,19 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   const useCustomFat = selectedFatFormulaId !== "faulkner" && Boolean(effectiveSelectedFat?.isAvailable && effectiveSelectedFat?.applicable);
   const customFatPercent = useCustomFat ? effectiveSelectedFat?.fatPercent : void 0;
   const customMethodName = useCustomFat && effectiveSelectedFat ? `${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType})` : void 0;
+  const requireCustomFat = Boolean(selectedFatFormulaId && selectedFatFormulaId !== "faulkner" && !isSlaughterMode);
+  const customMissingFields = requireCustomFat && effectiveSelectedFat && !useCustomFat
+    ? (effectiveSelectedFat.applicable ? effectiveSelectedFat.missingSkinfolds : [effectiveSelectedFat.reasonNotApplicable || "Fórmula no aplicable"])
+    : [];
   const leeActivated = !isRestricted && !isSlaughterMode && Boolean(data.fourComponent.useLeeFormula);
   const profileFor4C = isRestricted ? {
     ...p,
     biestyloid: data.isakProfile.biestyloid > 0 ? data.isakProfile.biestyloid : p.biestyloid,
     thighMidGirth: isSlaughterMode && data.isakProfile.thighMidGirth > 0 ? data.isakProfile.thighMidGirth : p.thighMidGirth
   } : p;
-  const effectiveFourComponent = computeFourComponent(profileFor4C, customFatPercent, customMethodName, leeActivated, data.fourComponent.leeResult?.ethnicity || "caucasian", void 0, isSlaughterMode);
+  const effectiveFourComponent = computeFourComponent(profileFor4C, customFatPercent, customMethodName, leeActivated, data.fourComponent.leeResult?.ethnicity || "caucasian", void 0, isSlaughterMode, requireCustomFat, customMissingFields);
   const hasFaulknerData = p.bodyMass > 0 && p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.abdominal > 0;
-  const hasFatData = profileFor4C.bodyMass > 0 && (isSlaughterMode ? useCustomFat : (useCustomFat || hasFaulknerData)) && effectiveFourComponent.fatMassKg > 0;
+  const hasFatData = profileFor4C.bodyMass > 0 && (selectedFatFormulaId === "faulkner" ? hasFaulknerData : useCustomFat) && effectiveFourComponent.fatMassKg > 0;
   const hasBoneData = profileFor4C.bodyMass > 0 && profileFor4C.stature > 0 && profileFor4C.femoral > 0 && profileFor4C.biestyloid > 0 && effectiveFourComponent.boneMassKg > 0;
   const leeAvailable = Boolean(leeActivated && effectiveFourComponent.leeResult?.isAvailable);
   const poortmansAvailable = Boolean(isSlaughterMode && effectiveFourComponent.poortmansResult?.isAvailable && effectiveFourComponent.muscleMassKg > 0);
@@ -1084,12 +1088,16 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       selectedFatLabel = safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType}${densText})`);
     }
   } else if (selectedFatFormulaId && selectedFatFormulaId !== "faulkner" && effectiveSelectedFat) {
-    selectedFatLabel = isSlaughterMode ? safeText(`${effectiveSelectedFat.name} (pendiente Tríceps/Subescapular)`) : safeText(`${effectiveSelectedFat.name} (respaldo Faulkner Suma 4)`);
+    selectedFatLabel = isSlaughterMode
+      ? safeText(`${effectiveSelectedFat.name} (pendiente Tríceps/Subescapular)`)
+      : !effectiveSelectedFat.applicable
+        ? safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.reasonNotApplicable || "No aplica"})`)
+        : safeText(`${effectiveSelectedFat.name} (faltan pliegues: ${effectiveSelectedFat.missingSkinfolds.join(", ")})`);
   }
   const ethnicityLabels: Record<string, string> = {
     caucasian: "Caucásico (0)",
-    african: "Afrodescendiente (+1)",
-    asian: "Asiático (-1.2)"
+    african: "Afrodescendiente (+1.1)",
+    asian: "Asiático (-2.0)"
   };
   const muscleMethodLabel = isSlaughterMode
     ? "Poortmans et al. (2005)"
@@ -1766,15 +1774,28 @@ export async function exportAnthropometryPdf(
     });
     y = getFinalY() + 6;
     if (content.hasTop10Ranking && content.top10SportRankingRows.length > 0) {
-      y = ensureSpace(45, y);
+      const rankingEvalNote = "Cómo se evaluó: El ranking se ordena al 100% según los índices de proporcionalidad corporal (6 principales ×2 pts y complementarios ×1 pt). Cuando hay empate, sube primero el deporte cuyo somatotipo de referencia es más cercano al del atleta medido (menor distancia d). La composición corporal (% grasa e IMO) se evalúa aparte como indicador del estado físico actual.";
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.6);
+      const noteLines = doc.splitTextToSize(rankingEvalNote, contentWidth - 4);
+      const noteHeight = noteLines.length * 3.6 + 2.5;
+      y = ensureSpace(45 + noteHeight, y);
       doc.setFillColor(238, 242, 255);
       doc.setDrawColor(199, 210, 254);
       doc.roundedRect(margin, y, contentWidth, 7.5, 1.2, 1.2, "FD");
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8.5);
       doc.setTextColor(30, 27, 75);
-      doc.text("Top 10 — Ranking de Deportes Compatibles (70% Proporcionalidad · 15% Somatotipo · 15% Comp. Corporal)", margin + 3, y + 4.8);
-      y += 9.5;
+      doc.text("Top 10 — Ranking de Deportes Compatibles (100% Índices de Proporcionalidad)", margin + 3, y + 4.8);
+      y += 9;
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(margin, y, contentWidth, noteHeight, 1, 1, "FD");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.6);
+      doc.setTextColor(51, 65, 85);
+      doc.text(noteLines, margin + 2, y + 3.6);
+      y += noteHeight + 2.2;
       autoTable(doc, {
         startY: y,
         margin: { left: margin, right: margin },
@@ -2760,13 +2781,31 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
       children.push(
         spacer(90),
         new Paragraph({
-          spacing: { before: 40, after: 40 },
+          spacing: { before: 40, after: 30 },
           children: [
             new TextRun({
-              text: "Top 10 — Ranking de Deportes Compatibles (70% Proporcionalidad · 15% Somatotipo · 15% Comp. Corporal)",
+              text: "Top 10 — Ranking de Deportes Compatibles (100% Índices de Proporcionalidad)",
               bold: true,
               size: 18,
               color: "312E81",
+              font: "Calibri",
+            }),
+          ],
+        }),
+        new Paragraph({
+          spacing: { before: 0, after: 55 },
+          children: [
+            new TextRun({
+              text: "Cómo se evaluó: ",
+              bold: true,
+              size: 16,
+              color: "1E1B4B",
+              font: "Calibri",
+            }),
+            new TextRun({
+              text: "El ranking se ordena al 100% según los índices de proporcionalidad corporal (6 principales ×2 pts y complementarios ×1 pt). Cuando hay empate, sube primero el deporte cuyo somatotipo de referencia es más cercano al del atleta medido (menor distancia d). La composición corporal (% grasa e IMO) se evalúa aparte como indicador del estado físico actual.",
+              size: 16,
+              color: "475569",
               font: "Calibri",
             }),
           ],

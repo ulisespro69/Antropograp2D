@@ -504,12 +504,11 @@ export function computeSportRanking(params: {
         evaluateProfileAgainstAthlete(p, somatotype, hasSomatotype, bodyFatPercent, hasBodyFat, imo, hasImo)
       );
       evaluated.sort((a, b) => {
-        if (Math.abs(a.combinedPhysicalScore - b.combinedPhysicalScore) > 0.5) {
-          return b.combinedPhysicalScore - a.combinedPhysicalScore;
-        }
         if (a.sdd !== null && b.sdd !== null && Math.abs(a.sdd - b.sdd) > 0.01) {
           return a.sdd - b.sdd;
         }
+        if (a.sdd !== null && b.sdd === null) return -1;
+        if (a.sdd === null && b.sdd !== null) return 1;
         if (a.rangeHits !== b.rangeHits) return b.rangeHits - a.rangeHits;
         if (Math.abs(a.rangeDistance - b.rangeDistance) > 0.02) {
           return a.rangeDistance - b.rangeDistance;
@@ -533,18 +532,8 @@ export function computeSportRanking(params: {
       };
     }
 
-    // Global Score = 70% Proportionality + 15% Somatotype + 15% Body Composition (re-normalized if a pillar is unavailable)
-    let weightedTotal = proportionalityScore * 0.7;
-    let totalWeight = 0.7;
-    if (somatotypeScore !== null) {
-      weightedTotal += somatotypeScore * 0.15;
-      totalWeight += 0.15;
-    }
-    if (compositionScore !== null) {
-      weightedTotal += compositionScore * 0.15;
-      totalWeight += 0.15;
-    }
-    const globalScore = totalWeight > 0 ? Math.round(weightedTotal / totalWeight) : proportionalityScore;
+    // 100% of the primary ranking score is determined by Proportionality Indices
+    const globalScore = proportionalityScore;
 
     let readinessStatus: SportReadinessStatus = null;
     if (bestRef && (hasBodyFat || hasImo || hasSomatotype)) {
@@ -581,26 +570,27 @@ export function computeSportRanking(params: {
     });
   }
 
-  // Global 3-pillar comparator: 1) Global Score (70% Prop + 15% Somato + 15% Comp) -> 2) Verified physical profile tie-breaker -> 3) Proportionality -> 4) 6 Principal matches -> 5) Somatotype SDD -> 6) Composition
+  // Primary ranking comparator:
+  // 1) 100% Proportionality Score -> 2) 6 Principal matches -> 3) Closest Somatotype (lowest SDD d to measured athlete) -> 4) Total index matches -> 5) Body Composition (evaluated separately as secondary tie-breaker)
   const compareGlobal = (a: RawItem, b: RawItem): number => {
-    if (a.globalScore !== b.globalScore) {
-      return b.globalScore - a.globalScore;
-    }
-    const aHasPhysical = a.somatotypeScore !== null || a.compositionScore !== null ? 1 : 0;
-    const bHasPhysical = b.somatotypeScore !== null || b.compositionScore !== null ? 1 : 0;
-    if (aHasPhysical !== bHasPhysical) {
-      return bHasPhysical - aHasPhysical;
-    }
     if (a.proportionalityScore !== b.proportionalityScore) {
       return b.proportionalityScore - a.proportionalityScore;
     }
     if (a.principalMatchedCount !== b.principalMatchedCount) {
       return b.principalMatchedCount - a.principalMatchedCount;
     }
+    const aHasSomato = a.somatotypeScore !== null && a.somatotypeRef?.sdd !== null ? 1 : 0;
+    const bHasSomato = b.somatotypeScore !== null && b.somatotypeRef?.sdd !== null ? 1 : 0;
+    if (aHasSomato !== bHasSomato) {
+      return bHasSomato - aHasSomato;
+    }
     const aSdd = a.somatotypeRef?.sdd ?? null;
     const bSdd = b.somatotypeRef?.sdd ?? null;
     if (aSdd !== null && bSdd !== null && Math.abs(aSdd - bSdd) > 0.01) {
       return aSdd - bSdd;
+    }
+    if (a.matchCount !== b.matchCount) {
+      return b.matchCount - a.matchCount;
     }
     const aComp = a.compositionScore ?? -1;
     const bComp = b.compositionScore ?? -1;

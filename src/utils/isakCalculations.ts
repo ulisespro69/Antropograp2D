@@ -92,6 +92,8 @@ export interface FiveComponentCalcResult {
   zResidual?: number;
   zBoneHead?: number;
   zBoneBody?: number;
+  rawHeadBoneKg?: number;
+  rawBodyBoneKg?: number;
   headBoneMassKg?: number;
   bodyBoneMassKg?: number;
   sAdip?: number;
@@ -119,6 +121,8 @@ export interface SomatotypeCalcResult {
   dh?: number;
   df?: number;
   ipCondition?: string;
+  isComplete?: boolean;
+  missingFields?: string[];
 }
 
 export interface SlaughterFormulaMeta {
@@ -225,10 +229,10 @@ export const DEFAULT_ISAK_PROFILE: IsakProfile = {
 * - CAG = Brazo relajado (cm) - (pi * pliegue tríceps (mm)) / 10
 * - CTG = Circunferencia de muslo (cm) - (pi * pliegue muslo (mm)) / 10
 * - CCG = Pantorrilla máxima (cm) - (pi * pliegue pantorrilla (mm)) / 10
-* - Raza / Etnia:
+* - Raza / Etnia (Modelo 1):
 *     Caucásico: 0
-*     Afrodescendiente: +1
-*     Asiático: -1.2
+*     Afrodescendiente: +1.1
+*     Asiático: -2.0
 */
 export function getEffectiveChronologicalAge(p: IsakProfile): number {
   if (p.age && p.age > 0) return p.age;
@@ -273,7 +277,7 @@ export function computeLeeMuscleMass(
   const sexoVal = p.sex === "M" ? 1 : 0;
   const edadVal = effectiveAge;
   let razaVal = 0;
-  if (ethnicity === "african") razaVal = 1;else if (ethnicity === "asian") razaVal = -1.2;else razaVal = 0;
+  if (ethnicity === "african") razaVal = 1.1;else if (ethnicity === "asian") razaVal = -2;else razaVal = 0;
   if (missing.length > 0 || H <= 0) return {
     isAvailable: false,
     muscleMassKg: 0,
@@ -306,7 +310,7 @@ export function computeLeeMuscleMass(
 }
 /**
  * Ecuación de Poortmans et al. (2005) para Masa Muscular Esquelética:
- * MM (kg) = Estatura (m) * [(0.0064 * PBC^2) + (0.0032 * PMC^2) + (0.0015 * PPC^2) + (2.56 * S) + (0.136 * Edad)]
+ * MM (kg) = Estatura (m) * [(0.0064 * PBC^2) + (0.0032 * PMC^2) + (0.0015 * PPC^2)] + (2.56 * S) + (0.136 * Edad)
  * Donde S = Sexo (0 = niña, 1 = niño)
  */
 export function computePoortmansMuscleMass(
@@ -350,7 +354,7 @@ export function computePoortmansMuscleMass(
       missingFields: missing
     };
   }
-  const mmKgRaw = H * (.0064 * Math.pow(PBC, 2) + .0032 * Math.pow(PMC, 2) + .0015 * Math.pow(PPC, 2) + 2.56 * sexCode + .136 * effectiveAge);
+  const mmKgRaw = H * (.0064 * Math.pow(PBC, 2) + .0032 * Math.pow(PMC, 2) + .0015 * Math.pow(PPC, 2)) + 2.56 * sexCode + .136 * effectiveAge;
   const muscleMassKg = Math.max(0, Number(mmKgRaw.toFixed(2)));
   return {
     isAvailable: true,
@@ -440,7 +444,9 @@ export function computeFourComponent(
   useLeeFormula = false,
   ethnicityLee: EthnicityType = "caucasian",
   customThighGirth?: number,
-  useSlaughterMode = false
+  useSlaughterMode = false,
+  requireCustomFat = false,
+  customMissingFields: string[] = []
 ): FourComponentCalcResult {
   const leeResult = computeLeeMuscleMass(p, ethnicityLee, customThighGirth);
   const poortmansResult = useSlaughterMode ? computePoortmansMuscleMass(p, customThighGirth) : void 0;
@@ -477,6 +483,11 @@ export function computeFourComponent(
   } else if (useSlaughterMode) {
     if (p.triceps <= 0) missingFields4C.push("Pliegue Tríceps");
     if (p.subscapular <= 0) missingFields4C.push("Pliegue Subescapular");
+    fatPercent = 0;
+  } else if (requireCustomFat) {
+    customMissingFields.forEach(mf => {
+      if (!missingFields4C.includes(mf)) missingFields4C.push(mf);
+    });
     fatPercent = 0;
   } else {
     if (p.triceps <= 0) missingFields4C.push("Pliegue Tríceps");
@@ -652,7 +663,7 @@ export function computeFiveComponent(p: IsakProfile): FiveComponentCalcResult {
   const effectiveAge = getEffectiveChronologicalAge(p);
   const age = effectiveAge > 0 ? effectiveAge : 25;
   let csa = 70.691;
-  if (age > 12) csa = p.sex === "M" ? 68.308 : 73.704;else csa = 70.691;
+  if (age >= 12) csa = p.sex === "M" ? 68.308 : 73.704;else csa = 70.691;
   const sa = csa * Math.pow(p.bodyMass, .425) * Math.pow(p.stature, .725) / 1e4;
   const tsk = p.sex === "M" ? 2.07 : 1.96;
   const rawSkinKg = Math.max(.1, sa * tsk * 1.05);
@@ -698,6 +709,8 @@ export function computeFiveComponent(p: IsakProfile): FiveComponentCalcResult {
     zResidual: Number(zResidual.toFixed(2)),
     zBoneHead: Number(zBoneHead.toFixed(2)),
     zBoneBody: Number(zBoneBody.toFixed(2)),
+    rawHeadBoneKg: Number(rawHeadBoneKg.toFixed(2)),
+    rawBodyBoneKg: Number(rawBodyBoneKg.toFixed(2)),
     headBoneMassKg: Number((rawHeadBoneKg * factor).toFixed(2)),
     bodyBoneMassKg: Number((rawBodyBoneKg * factor).toFixed(2)),
     sAdip: Number(sAdip.toFixed(1)),
@@ -717,14 +730,27 @@ export function computeFiveComponent(p: IsakProfile): FiveComponentCalcResult {
 * - Ectomorfia (Linealidad relativa / HWR)
 */
 export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
-  if (!p.bodyMass || !p.stature || p.bodyMass <= 0 || p.stature <= 0) return {
+  const missing: string[] = [];
+  if (!p.bodyMass || p.bodyMass <= 0) missing.push("Masa Corporal");
+  if (!p.stature || p.stature <= 0) missing.push("Estatura");
+  if (!p.triceps || p.triceps <= 0) missing.push("Pliegue Tríceps");
+  if (!p.subscapular || p.subscapular <= 0) missing.push("Pliegue Subescapular");
+  if (!p.supraspinale || p.supraspinale <= 0) missing.push("Pliegue Supraespinal");
+  if (!p.medialCalf || p.medialCalf <= 0) missing.push("Pliegue Pantorrilla Medial");
+  if (!p.armFlexedGirth || p.armFlexedGirth <= 0) missing.push("Perímetro Brazo Contraído");
+  if (!p.calfGirth || p.calfGirth <= 0) missing.push("Perímetro Pantorrilla Máxima");
+  if (!p.humeral || p.humeral <= 0) missing.push("Diámetro Humeral");
+  if (!p.femoral || p.femoral <= 0) missing.push("Diámetro Femoral");
+  if (missing.length > 0) return {
     endomorphy: 0,
     mesomorphy: 0,
     ectomorphy: 0,
     x: 0,
     y: 0,
     classification: "Esperando datos",
-    hwr: 0
+    hwr: 0,
+    isComplete: false,
+    missingFields: missing
   };
   const triceps = p.triceps || 0;
   const subscapular = p.subscapular || 0;
@@ -789,14 +815,16 @@ export function computeSomatotype(p: IsakProfile): SomatotypeCalcResult {
     pnc: Number(pnc.toFixed(2)),
     dh: Number(dh.toFixed(2)),
     df: Number(df.toFixed(2)),
-    ipCondition
+    ipCondition,
+    isComplete: true,
+    missingFields: []
   };
 }
 export function getSomatotypeLevelKey(value: number): 'bajo' | 'moderado' | 'alto' | 'muy_alto' {
-  const tenths = Math.round(Number((value || 0).toFixed(1)) * 10);
-  if (tenths < 30) return "bajo";
-  if (tenths < 55) return "moderado";
-  if (tenths < 75) return "alto";
+  const halfUnits = Math.round(Math.max(0, value || 0) * 2) / 2;
+  if (halfUnits <= 2.5) return "bajo";
+  if (halfUnits <= 5) return "moderado";
+  if (halfUnits <= 7) return "alto";
   return "muy_alto";
 }
 /**
@@ -1916,7 +1944,7 @@ export function computeFatFormulas(
   const age = effectiveAge > 0 ? effectiveAge : 25;
   const hasExplicitAge = effectiveAge > 0;
   const isMale = p.sex === "M";
-  const iliacOrSupra = p.iliacCrest > 0 ? p.iliacCrest : p.supraspinale;
+  const iliacCrestVal = p.iliacCrest || 0;
   const durninSkinfolds = [{
     name: "Tríceps",
     val: p.triceps
@@ -1928,14 +1956,14 @@ export function computeFatFormulas(
     val: p.subscapular
   }, {
     name: "Cresta ilíaca",
-    val: iliacOrSupra
+    val: iliacCrestVal
   }];
   const durninAvailable = durninSkinfolds.every(s => s.val > 0) && mass > 0;
   let durninDensity = 0;
   let durninPercent = 0;
   let durninKg = 0;
   if (durninAvailable) {
-    const sum4 = p.triceps + p.biceps + p.subscapular + iliacOrSupra;
+    const sum4 = p.triceps + p.biceps + p.subscapular + iliacCrestVal;
     const logSum = Math.log10(Math.max(1, sum4));
     let c = 1.1631;
     let m = .0632;
@@ -1985,7 +2013,7 @@ export function computeFatFormulas(
     val: p.subscapular
   }] : [{
     name: "Cresta ilíaca",
-    val: iliacOrSupra
+    val: iliacCrestVal
   }, {
     name: "Tríceps",
     val: p.triceps
@@ -1995,7 +2023,7 @@ export function computeFatFormulas(
   let sloanPercent = 0;
   let sloanKg = 0;
   if (sloanAvailable) {
-    if (isMale) sloanDensity = 1.1043 - .001327 * p.frontThigh - .00131 * p.subscapular;else sloanDensity = 1.0764 - 81e-5 * iliacOrSupra - 88e-5 * p.triceps;
+    if (isMale) sloanDensity = 1.1043 - .001327 * p.frontThigh - .00131 * p.subscapular;else sloanDensity = 1.0764 - 81e-5 * iliacCrestVal - 88e-5 * p.triceps;
     sloanPercent = 457 / sloanDensity - 414.2;
     sloanPercent = Math.max(3, Math.min(55, sloanPercent));
     sloanKg = mass * sloanPercent / 100;
@@ -2039,8 +2067,8 @@ export function computeFatFormulas(
     name: "Tríceps",
     val: p.triceps
   }, {
-    name: "Cresta ilíaca / Supraespinal",
-    val: iliacOrSupra
+    name: "Cresta ilíaca",
+    val: iliacCrestVal
   }, {
     name: "Muslo anterior",
     val: p.frontThigh
@@ -2054,7 +2082,7 @@ export function computeFatFormulas(
       const sum3 = p.pectoral + p.abdominal + p.frontThigh;
       jpDensity = 1.10938 - 8267e-7 * sum3 + 16e-7 * Math.pow(sum3, 2) - 2574e-7 * age;
     } else {
-      const sum3 = p.triceps + iliacOrSupra + p.frontThigh;
+      const sum3 = p.triceps + iliacCrestVal + p.frontThigh;
       jpDensity = 1.0994921 - 9929e-7 * sum3 + 23e-7 * Math.pow(sum3, 2) - 1392e-7 * age;
     }
     jpPercent = 495 / jpDensity - 450;
@@ -2095,8 +2123,8 @@ export function computeFatFormulas(
     name: "Subescapular",
     val: p.subscapular
   }, {
-    name: "Cresta ilíaca / Supraespinal",
-    val: iliacOrSupra
+    name: "Cresta ilíaca",
+    val: iliacCrestVal
   }];
   const thorlandAvailable = thorlandSkinfolds.every(s => s.val > 0) && mass > 0;
   let thorlandDensity = 0;
@@ -2107,7 +2135,7 @@ export function computeFatFormulas(
       const sum3 = p.triceps + p.subscapular + p.axillary;
       thorlandDensity = 1.1136 - .00154 * sum3 + 516e-8 * Math.pow(sum3, 2);
     } else {
-      const sum3 = p.triceps + p.subscapular + iliacOrSupra;
+      const sum3 = p.triceps + p.subscapular + iliacCrestVal;
       thorlandDensity = 1.0987 - .00122 * sum3 + 263e-8 * Math.pow(sum3, 2);
     }
     thorlandPercent = 495 / thorlandDensity - 450;
@@ -2198,7 +2226,7 @@ export function computeFatFormulas(
     equationType: "Σ4 (Siri)",
     population: "Población general británica (16-72 años, sedentarios y activos, n=481)",
     caliper: "Harpenden",
-    notes: hasExplicitAge ? "Σ4: Tríceps, Bíceps, Subescapular, Cresta ilíaca / Supraespinal" : "Σ4: Tríceps, Bíceps, Subescapular, Cresta ilíaca (Edad ref.: 25 a.)",
+    notes: hasExplicitAge ? "Σ4: Tríceps, Bíceps, Subescapular, Cresta ilíaca" : "Σ4: Tríceps, Bíceps, Subescapular, Cresta ilíaca (Edad ref.: 25 a.)",
     applicable: true,
     bodyDensity: durninDensity > 0 ? Number(durninDensity.toFixed(4)) : void 0,
     fatPercent: Number(durninPercent.toFixed(1)),
@@ -2240,12 +2268,12 @@ export function computeFatFormulas(
     equationType: "Siri",
     population: "Adultos caucásicos generales y físicamente activos (18-61 años)",
     caliper: "Lange (validado con Harpenden)",
-    notes: (isMale ? "Varones: Pectoral + Abdominal + Muslo anterior" : "Mujeres: Tríceps + Cresta ilíaca / Supraespinal + Muslo anterior") + (hasExplicitAge ? "" : " (Edad ref.: 25 a.)"),
+    notes: (isMale ? "Varones: Pectoral + Abdominal + Muslo anterior" : "Mujeres: Tríceps + Cresta ilíaca + Muslo anterior") + (hasExplicitAge ? "" : " (Edad ref.: 25 a.)"),
     applicable: true,
     bodyDensity: jpDensity > 0 ? Number(jpDensity.toFixed(4)) : void 0,
     fatPercent: Number(jpPercent.toFixed(1)),
     fatKg: Number(jpKg.toFixed(2)),
-    skinfoldsRequired: isMale ? ["Pectoral", "Abdominal", "Muslo anterior"] : ["Tríceps", "Cresta ilíaca / Supraespinal", "Muslo anterior"],
+    skinfoldsRequired: isMale ? ["Pectoral", "Abdominal", "Muslo anterior"] : ["Tríceps", "Cresta ilíaca", "Muslo anterior"],
     isAvailable: jpAvailable,
     missingSkinfolds: jpSkinfolds.filter(s => s.val <= 0).map(s => s.name)
   }, {
@@ -2269,12 +2297,12 @@ export function computeFatFormulas(
     equationType: "Siri",
     population: "Atletas adolescentes y jóvenes de competencia y élite (14-22 años)",
     caliper: "Lange",
-    notes: isMale ? "Varones Σ3: Tríceps + Subescapular + Axilar" : "Mujeres Σ3: Tríceps + Subescapular + Cresta ilíaca / Supraespinal",
+    notes: isMale ? "Varones Σ3: Tríceps + Subescapular + Axilar" : "Mujeres Σ3: Tríceps + Subescapular + Cresta ilíaca",
     applicable: true,
     bodyDensity: thorlandDensity > 0 ? Number(thorlandDensity.toFixed(4)) : void 0,
     fatPercent: Number(thorlandPercent.toFixed(1)),
     fatKg: Number(thorlandKg.toFixed(2)),
-    skinfoldsRequired: isMale ? ["Tríceps", "Subescapular", "Axilar"] : ["Tríceps", "Subescapular", "Cresta ilíaca / Supraespinal"],
+    skinfoldsRequired: isMale ? ["Tríceps", "Subescapular", "Axilar"] : ["Tríceps", "Subescapular", "Cresta ilíaca"],
     isAvailable: thorlandAvailable,
     missingSkinfolds: thorlandSkinfolds.filter(s => s.val <= 0).map(s => s.name)
   }, {

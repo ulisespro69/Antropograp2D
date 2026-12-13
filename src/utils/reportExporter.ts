@@ -127,7 +127,6 @@ export interface ReportPayload {
   sumSixSkinfolds?: number;
   fatFormulas?: FatFormulaResult[];
   fiveComponent: FiveComponentCalcResult;
-  normalizeKerrToWeight?: boolean;
   proportionalities: ProportionalityReportItem[];
   sportRanking?: SportRankingSummary;
   somatotype: SomatotypeCalcResult;
@@ -884,7 +883,7 @@ export function renderSomatochartToPng(
   };
 }
 export const LEVEL_1_MEASURE_KEYS: (keyof IsakProfile)[] = ["bodyMass", "stature", "triceps", "subscapular", "biceps", "iliacCrest", "supraspinale", "abdominal", "frontThigh", "medialCalf", "armRelaxedGirth", "armFlexedGirth", "waistGirth", "hipGirth", "calfGirth", "humeral", "femoral"];
-export const LEVEL_2_ONLY_KEYS: (keyof IsakProfile)[] = ["sittingHeight", "sittingShoulderHeight", "benchHeight", "legLength", "armSpan", "pectoral", "axillary", "headGirth", "neckGirth", "forearmGirth", "wristGirth", "chestGirth", "thighGlutealGirth", "thighMidGirth", "ankleGirth", "acromialeRadiale", "radialeStylion", "midstylionDactylion", "iliospinaleHeight", "trochantericHeight", "trochTibialeLat", "tibialeLatHeight", "tibMedSphyrionTib", "ilioTibialeMed", "biacromial", "apAbdominal", "biiliocristal", "footLength", "transverseChest", "apChest", "biestyloid", "ankleBreadth", "handBreadth", "bitrochanteric"];
+export const LEVEL_2_ONLY_KEYS: (keyof IsakProfile)[] = ["sittingHeight", "sittingShoulderHeight", "benchHeight", "legLength", "armSpan", "pectoral", "axillary", "headGirth", "neckGirth", "forearmGirth", "wristGirth", "chestGirth", "thighGlutealGirth", "thighMidGirth", "ankleGirth", "acromialeRadiale", "radialeStylion", "midstylionDactylion", "iliospinaleHeight", "trochantericHeight", "trochTibialeLat", "tibialeLatHeight", "tibMedSphyrionTib", "ilioTibialeMed", "biacromial", "apAbdominal", "biiliocristal", "footLength", "transverseChest", "apChest", "biestyloid", "bitrochanteric"];
 export function filterProfileByMode(profile: IsakProfile, mode: 'restricted' | 'complete'): IsakProfile {
   if (mode === "complete") return profile;
   const filtered: IsakProfile = {
@@ -1155,8 +1154,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   const rochaKerrNote = "Nota metodológica: Rocha y Kerr usan modelos distintos; el hueso no es intercambiable entre 4C y 5C.";
   const leeDetailRows: string[][] = is4CComplete && !isSlaughterMode && leeAvailable && effectiveFourComponent.leeResult ? [["Estado Lee (2000)", "Activa y calculada (adultos >= 18 años)"], ["Etnia / Raza aplicada", ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity], ["Perímetros Corregidos (CAG / CTG / CCG)", `Brazo: ${effectiveFourComponent.leeResult.cag} cm · Muslo: ${effectiveFourComponent.leeResult.ctg} cm · Pantorrilla: ${effectiveFourComponent.leeResult.ccg} cm`], ["Masa Muscular Esquelética (MME)", `${effectiveFourComponent.leeResult.muscleMassKg} kg (${effectiveFourComponent.leeResult.muscleMassPercent}% del peso total)`]] : [];
   const formatZ = (z?: number) => z === void 0 ? "—" : `${z > 0 ? "+" : ""}${z}`;
-  const normalizeKerr = Boolean(data.normalizeKerrToWeight);
-  const effectiveFiveComponent = computeFiveComponent(p, normalizeKerr);
+  const effectiveFiveComponent = computeFiveComponent(p);
   const is5CComplete = Boolean(!isRestricted && effectiveFiveComponent.isComplete);
   const hasComp5C = !isRestricted && hasAnyMeasure;
   const format5CValue = (kg: number, labelKey: string) => {
@@ -1165,23 +1163,22 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   };
   const comp5CRows: string[][] = is5CComplete
     ? [
-        ["1. Masa Adiposa", format5CValue(effectiveFiveComponent.adiposeMassKg, "Masa Adiposa"), `${effectiveFiveComponent.adiposeMassPercent}%`, `${effectiveFiveComponent.rawAdiposeKg} kg`, formatZ(effectiveFiveComponent.zAdipose)],
-        ["2. Masa Muscular", format5CValue(effectiveFiveComponent.muscleMassKg, "Masa Muscular"), `${effectiveFiveComponent.muscleMassPercent}%`, `${effectiveFiveComponent.rawMuscleKg} kg`, formatZ(effectiveFiveComponent.zMuscle)],
-        ["3. Masa Ósea Total", format5CValue(effectiveFiveComponent.boneMassKg, "Masa Ósea"), `${effectiveFiveComponent.boneMassPercent}%`, `${effectiveFiveComponent.rawBoneKg} kg`, `Cab: ${formatZ(effectiveFiveComponent.zBoneHead)} / Cpo: ${formatZ(effectiveFiveComponent.zBoneBody)}`],
-        ["4. Masa Residual", format5CValue(effectiveFiveComponent.residualMassKg, "Masa Residual"), `${effectiveFiveComponent.residualMassPercent}%`, `${effectiveFiveComponent.rawResidualKg} kg`, formatZ(effectiveFiveComponent.zResidual)],
-        ["5. Masa de la Piel", format5CValue(effectiveFiveComponent.skinMassKg, "Masa de la Piel"), `${effectiveFiveComponent.skinMassPercent}%`, `${effectiveFiveComponent.rawSkinKg} kg`, "—"]
+        ["1. Masa Adiposa", format5CValue(effectiveFiveComponent.adiposeMassKg, "Masa Adiposa"), `${effectiveFiveComponent.adiposeMassPercent}%`, formatZ(effectiveFiveComponent.zAdipose)],
+        ["2. Masa Muscular", format5CValue(effectiveFiveComponent.muscleMassKg, "Masa Muscular"), `${effectiveFiveComponent.muscleMassPercent}%`, formatZ(effectiveFiveComponent.zMuscle)],
+        ["3. Masa Ósea Total", format5CValue(effectiveFiveComponent.boneMassKg, "Masa Ósea"), `${effectiveFiveComponent.boneMassPercent}%`, `Cab: ${formatZ(effectiveFiveComponent.zBoneHead)} / Cpo: ${formatZ(effectiveFiveComponent.zBoneBody)}`],
+        ["4. Masa Residual", format5CValue(effectiveFiveComponent.residualMassKg, "Masa Residual"), `${effectiveFiveComponent.residualMassPercent}%`, formatZ(effectiveFiveComponent.zResidual)],
+        ["5. Masa de la Piel", format5CValue(effectiveFiveComponent.skinMassKg, "Masa de la Piel"), `${effectiveFiveComponent.skinMassPercent}%`, "—"]
       ]
     : hasComp5C
       ? [
-          ["1. Masa Adiposa", "—", "—", "—", "—"],
-          ["2. Masa Muscular", "—", "—", "—", "—"],
-          ["3. Masa Ósea Total", "—", "—", "—", "—"],
-          ["4. Masa Residual", "—", "—", "—", "—"],
-          ["5. Masa de la Piel", "—", "—", "—", "—"]
+          ["1. Masa Adiposa", "—", "—", "—"],
+          ["2. Masa Muscular", "—", "—", "—"],
+          ["3. Masa Ósea Total", "—", "—", "—"],
+          ["4. Masa Residual", "—", "—", "—"],
+          ["5. Masa de la Piel", "—", "—", "—"]
         ]
       : [];
   const imoCeiling = p.sex === "F" ? String(CONSTANTES.IMO_HOLWAY.TECHO_MUJERES) : String(CONSTANTES.IMO_HOLWAY.TECHO_HOMBRES);
-  const adjustFactor = effectiveFiveComponent.rawTotalKg > 0 && bodyMassVal > 0 ? (bodyMassVal / effectiveFiveComponent.rawTotalKg).toFixed(4) : "—";
   const headBoneTxt = effectiveFiveComponent.headBoneMassKg !== void 0 ? format5CValue(effectiveFiveComponent.headBoneMassKg, "Masa Ósea Cabeza") : "—";
   const bodyBoneTxt = effectiveFiveComponent.bodyBoneMassKg !== void 0 ? format5CValue(effectiveFiveComponent.bodyBoneMassKg, "Masa Ósea Cuerpo") : "—";
   const maxMuscleTxt = effectiveFiveComponent.maxPotentialMuscleKg !== void 0 ? `${effectiveFiveComponent.maxPotentialMuscleKg} kg` : "—";
@@ -1192,7 +1189,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
         ["Suma de los 5 tejidos (sin ajustar)", `${effectiveFiveComponent.rawTotalKg} kg`],
         ["Peso medido (W)", `${massLabel}`],
         ["Error de cierre (Suma - Peso medido)", `${signedDiff5CKg} kg (${signedErr5CPct}%)`],
-        ["Modo de cálculo 5C", normalizeKerr ? `Normalizar al peso (no recomendado) · Factor ${adjustFactor}` : "Valores originales sin ajustar (Kerr 1988)"],
+        ["Modo de cálculo 5C", "Valores originales sin ajustar (Kerr 1988)"],
         ...(p.sittingHeightEstimated ? [["Talla sentado utilizada", `${p.sittingHeight} cm · ESTIMADA (52% de la estatura)`]] : []),
         ...(effectiveFiveComponent.assumedAdultSkinCsa ? [["Edad para CSA piel", "Sin edad ingresada (CSA adulto >= 12 años asumida)"]] : []),
         ["Desglose Óseo (Cabeza / Cuerpo)", `Cabeza: ${headBoneTxt} · Cuerpo: ${bodyBoneTxt}`],
@@ -1323,7 +1320,6 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     hasComp4C,
     hasComp5C,
     is5CComplete,
-    normalizeKerr,
     comp4CWarning,
     comp4CMissingNote,
     rochaKerrNote,
@@ -1752,7 +1748,6 @@ export async function exportAnthropometryPdf(
       y = getFinalY() + 4.5;
     }
     if (content.hasComp5C) {
-      const col5Header = content.normalizeKerr ? "Normalizado (kg)" : "Masa (kg)";
       autoTable(doc, {
         startY: y,
         margin: {
@@ -1778,28 +1773,24 @@ export async function exportAnthropometryPdf(
         alternateRowStyles: {
           fillColor: [248, 250, 252]
         },
-        head: [["Modelo 5 Componentes", col5Header, "%", "Sin ajustar (kg)", "Score Z"]],
+        head: [["Modelo 5 Componentes", "Masa (kg)", "%", "Score Z"]],
         body: content.comp5CRows,
         columnStyles: {
           0: {
             fontStyle: "bold",
-            cellWidth: 52
+            cellWidth: 58
           },
           1: {
             halign: "right",
-            cellWidth: 28
+            cellWidth: 32
           },
           2: {
             halign: "right",
-            cellWidth: 22
+            cellWidth: 24
           },
           3: {
-            halign: "right",
-            cellWidth: 28
-          },
-          4: {
             halign: "center",
-            cellWidth: 50
+            cellWidth: 66
           }
         }
       });
@@ -2772,10 +2763,10 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     zebra: true,
     fontSize: 15
   }) : null;
-  const comp5CTable = content.hasComp5C ? buildStyledTable(["Modelo 5 Componentes", content.normalizeKerr ? "Normalizado (kg)" : "Masa (kg)", "%", "Sin ajustar (kg)", "Score Z"], content.comp5CRows, {
+  const comp5CTable = content.hasComp5C ? buildStyledTable(["Modelo 5 Componentes", "Masa (kg)", "%", "Score Z"], content.comp5CRows, {
     headFill: "0F766E",
-    colWidthsPct: [29, 16, 12, 16, 27],
-    colAligns: [AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.CENTER],
+    colWidthsPct: [34, 18, 14, 34],
+    colAligns: [AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.CENTER],
     firstColBold: true,
     zebra: true,
     fontSize: 16

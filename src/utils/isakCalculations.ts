@@ -191,8 +191,6 @@ export const CONSTANTES = {
       humeral: { min: 4, max: 12, label: "Humeral", unit: "cm" },
       biestyloid: { min: 3, max: 10, label: "Biestiloideo", unit: "cm" },
       femoral: { min: 5, max: 15, label: "Femoral", unit: "cm" },
-      ankleBreadth: { min: 4, max: 12, label: "Diámetro Tobillo", unit: "cm" },
-      handBreadth: { min: 5, max: 14, label: "Diámetro Mano", unit: "cm" },
     },
     RATIO_SENTADO_ESTATURA_MIN: 0.44, // Relación talla sentado / estatura mínima fisiológica
     RATIO_SENTADO_ESTATURA_MAX: 0.60, // Relación talla sentado / estatura máxima fisiológica
@@ -285,8 +283,6 @@ export interface FiveComponentCalcResult {
   differenceKg: number;
   closureErrorPercent: number;
   closureExceeded: boolean;
-  isNormalizedToWeight: boolean;
-  adjustmentFactor?: number;
   outOfRangeTissues?: string[];
   skinThickness?: number;
   csaConstant?: number;
@@ -426,8 +422,6 @@ export const DEFAULT_ISAK_PROFILE: IsakProfile = {
   humeral: 0,
   biestyloid: 0,
   femoral: 0,
-  ankleBreadth: 0,
-  handBreadth: 0,
   bitrochanteric: 0
 };
 /**
@@ -898,12 +892,11 @@ export function computeFourComponent(
 /**
 * Constantes y cálculo de Fraccionamiento de 5 Componentes de Kerr (1988) — función ft
 * Basado en el Phantom unisex de Ross & Drinkwater (1974) / Kerr (1988)
-* - Por defecto NO aplica ajuste forzado al peso (muestra masas sin ajustar y error de cierre).
+* - Muestra masas anatómicas sin ajustar (Kerr 1988) y error de cierre respecto al peso medido.
 * - Si falta cualquiera de las 22 medidas obligatorias o es NaN/0/negativo: isComplete: false y no calcula resultados parciales.
 */
 export function computeFiveComponent(
-  p: IsakProfile,
-  normalizeToWeight = false
+  p: IsakProfile
 ): FiveComponentCalcResult {
   const kerrMissing: string[] = [];
   if (!isValidPositive(p.bodyMass)) kerrMissing.push("Masa Corporal");
@@ -954,7 +947,6 @@ export function computeFiveComponent(
       differenceKg: 0,
       closureErrorPercent: 0,
       closureExceeded: false,
-      isNormalizedToWeight: normalizeToWeight,
       isComplete: false,
       missingFields: kerrMissing
     };
@@ -1014,15 +1006,14 @@ export function computeFiveComponent(
   const differenceKg = rawTotalKg - p.bodyMass;
   const closureErrorPercent = (differenceKg / p.bodyMass) * 100;
   const closureExceeded = Math.abs(closureErrorPercent) > K.LIMITE_ERROR_CIERRE_PORC;
-  const factor = normalizeToWeight && rawTotalKg > 0 ? p.bodyMass / rawTotalKg : 1;
 
-  const adiposeMassKg = rawAdiposeKg * factor;
-  const muscleMassKg = rawMuscleKg * factor;
-  const boneMassKg = rawBoneKg * factor;
-  const residualMassKg = rawResidualKg * factor;
-  const skinMassKg = rawSkinKg * factor;
-  const headBoneMassKg = rawHeadBoneKg * factor;
-  const bodyBoneMassKg = rawBodyBoneKg * factor;
+  const adiposeMassKg = rawAdiposeKg;
+  const muscleMassKg = rawMuscleKg;
+  const boneMassKg = rawBoneKg;
+  const residualMassKg = rawResidualKg;
+  const skinMassKg = rawSkinKg;
+  const headBoneMassKg = rawHeadBoneKg;
+  const bodyBoneMassKg = rawBodyBoneKg;
 
   const muscleToBoneRatio = boneMassKg !== 0 ? muscleMassKg / boneMassKg : 0;
   const adiposeToMuscleRatio = muscleMassKg !== 0 ? adiposeMassKg / muscleMassKg : 0;
@@ -1054,8 +1045,6 @@ export function computeFiveComponent(
     differenceKg: Number(differenceKg.toFixed(2)),
     closureErrorPercent: Number(closureErrorPercent.toFixed(2)),
     closureExceeded,
-    isNormalizedToWeight: normalizeToWeight,
-    adjustmentFactor: rawTotalKg > 0 ? Number((p.bodyMass / rawTotalKg).toFixed(4)) : void 0,
     outOfRangeTissues,
     skinThickness: tsk,
     csaConstant: csa,
@@ -2381,6 +2370,7 @@ export function computeFatFormulas(
   const sloanApplicable = !hasExplicitAge || (effectiveAge >= sloanMinAge && effectiveAge <= sloanMaxAge);
   const sloanMissingList = sloanSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) sloanMissingList.push("Masa Corporal");
+  if (!hasExplicitAge) sloanMissingList.push("Edad (sin asumir 25 años)");
   const sloanAvailable = sloanApplicable && sloanMissingList.length === 0;
   let sloanDensity = 0;
   let sloanPercent = 0;
@@ -2401,6 +2391,7 @@ export function computeFatFormulas(
   const wilmoreApplicable = !hasExplicitAge || (effectiveAge >= wilmoreMinAge && effectiveAge <= wilmoreMaxAge);
   const wilmoreMissingList = wilmoreSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) wilmoreMissingList.push("Masa Corporal");
+  if (!hasExplicitAge) wilmoreMissingList.push("Edad (sin asumir 25 años)");
   const wilmoreAvailable = wilmoreApplicable && wilmoreMissingList.length === 0;
   let wilmoreDensity = 0;
   let wilmorePercent = 0;
@@ -2462,6 +2453,7 @@ export function computeFatFormulas(
   const thorlandApplicable = !hasExplicitAge || (effectiveAge >= E.THORLAND_1984.EDAD_MIN && effectiveAge <= E.THORLAND_1984.EDAD_MAX);
   const thorlandMissingList = thorlandSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) thorlandMissingList.push("Masa Corporal");
+  if (!hasExplicitAge) thorlandMissingList.push("Edad (sin asumir 25 años)");
   const thorlandAvailable = thorlandApplicable && thorlandMissingList.length === 0;
   let thorlandDensity = 0;
   let thorlandPercent = 0;
@@ -2584,6 +2576,7 @@ export function computeFatFormulas(
     skinfoldsRequired: isMale ? ["Muslo anterior", "Subescapular"] : ["Cresta ilíaca", "Tríceps"],
     isAvailable: sloanAvailable,
     missingSkinfolds: sloanMissingList,
+    missingAge: !hasExplicitAge,
     belowMinFatWarning: sloanAvailable && sloanPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "wilmore",
@@ -2600,6 +2593,7 @@ export function computeFatFormulas(
     skinfoldsRequired: isMale ? ["Abdominal", "Muslo anterior"] : ["Subescapular", "Tríceps", "Muslo anterior"],
     isAvailable: wilmoreAvailable,
     missingSkinfolds: wilmoreMissingList,
+    missingAge: !hasExplicitAge,
     belowMinFatWarning: wilmoreAvailable && wilmorePercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "jackson",
@@ -2649,6 +2643,7 @@ export function computeFatFormulas(
     skinfoldsRequired: isMale ? ["Tríceps", "Subescapular", "Axilar"] : ["Tríceps", "Subescapular", "Cresta ilíaca"],
     isAvailable: thorlandAvailable,
     missingSkinfolds: thorlandMissingList,
+    missingAge: !hasExplicitAge,
     belowMinFatWarning: thorlandAvailable && thorlandPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
   }, {
     id: "forsyth",

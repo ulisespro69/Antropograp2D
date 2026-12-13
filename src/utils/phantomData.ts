@@ -139,20 +139,6 @@ export const PHANTOM_TABLE = [{
   s: .28,
   d: 1
 }, {
-  category: "Diámetros",
-  name: "Tobillo",
-  unit: "cm",
-  p: 6.68,
-  s: .36,
-  d: 1
-}, {
-  category: "Diámetros",
-  name: "Mano",
-  unit: "cm",
-  p: 8.28,
-  s: .5,
-  d: 1
-}, {
   category: "Perímetros",
   name: "Cabeza",
   unit: "cm",

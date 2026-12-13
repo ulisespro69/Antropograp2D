@@ -101,8 +101,6 @@ export interface IsakProfile {
   humeral: number;
   biestyloid: number;
   femoral: number;
-  ankleBreadth: number;
-  handBreadth: number;
   bitrochanteric: number;
 }
 

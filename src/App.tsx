@@ -42,7 +42,6 @@ export interface LoadedSessionState {
   slaughterMaturation?: SlaughterMaturationStage;
   useLeeFormula?: boolean;
   ethnicityLee?: EthnicityType;
-  normalizeKerrToWeight?: boolean;
   benchSittingDeducted?: boolean;
   benchShoulderDeducted?: boolean;
   benchIlioAdded?: boolean;
@@ -163,7 +162,6 @@ export default function App() {
       slaughterMaturation: "auto",
       useLeeFormula: false,
       ethnicityLee: "caucasian",
-      normalizeKerrToWeight: false,
       benchSittingDeducted: false,
       benchShoulderDeducted: false,
       benchIlioAdded: false
@@ -188,7 +186,6 @@ export default function App() {
       slaughterMaturation: "auto",
       useLeeFormula: false,
       ethnicityLee: "caucasian",
-      normalizeKerrToWeight: false,
       benchSittingDeducted: false,
       benchShoulderDeducted: false,
       benchIlioAdded: false
@@ -233,7 +230,6 @@ export default function App() {
       slaughterMaturation: "auto",
       useLeeFormula: false,
       ethnicityLee: "caucasian",
-      normalizeKerrToWeight: false,
       benchSittingDeducted: false,
       benchShoulderDeducted: false,
       benchIlioAdded: false
@@ -280,7 +276,6 @@ export default function App() {
         slaughterMaturation: record.slaughterMaturation || "auto",
         useLeeFormula: Boolean(record.useLeeFormula),
         ethnicityLee: record.ethnicityLee || "caucasian",
-        normalizeKerrToWeight: Boolean(record.normalizeKerrToWeight),
         benchSittingDeducted: false,
         benchShoulderDeducted: false,
         benchIlioAdded: false
@@ -319,7 +314,6 @@ export default function App() {
         slaughterMaturation: record.slaughterMaturation || "auto",
         useLeeFormula: Boolean(record.useLeeFormula),
         ethnicityLee: record.ethnicityLee || "caucasian",
-        normalizeKerrToWeight: Boolean(record.normalizeKerrToWeight),
         benchSittingDeducted: Boolean(record.benchSittingDeducted),
         benchShoulderDeducted: Boolean(record.benchShoulderDeducted),
         benchIlioAdded: Boolean(record.benchIlioAdded)
@@ -400,7 +394,6 @@ export default function App() {
       slaughterMaturation: extras.slaughterMaturation,
       useLeeFormula: extras.useLeeFormula,
       ethnicityLee: extras.ethnicityLee,
-      normalizeKerrToWeight: extras.normalizeKerrToWeight,
       benchSittingDeducted: extras.benchSittingDeducted,
       benchShoulderDeducted: extras.benchShoulderDeducted,
       benchIlioAdded: extras.benchIlioAdded,

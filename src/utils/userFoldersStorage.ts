@@ -46,7 +46,6 @@ export interface UserEvaluationRecord {
   slaughterMaturation?: SlaughterMaturationStage;
   useLeeFormula?: boolean;
   ethnicityLee?: EthnicityType;
-  normalizeKerrToWeight?: boolean;
   benchSittingDeducted?: boolean;
   benchShoulderDeducted?: boolean;
   benchIlioAdded?: boolean;
@@ -174,7 +173,6 @@ export interface BuildUserJsonParams {
   slaughterMaturation?: SlaughterMaturationStage;
   useLeeFormula?: boolean;
   ethnicityLee?: EthnicityType;
-  normalizeKerrToWeight?: boolean;
   benchSittingDeducted?: boolean;
   benchShoulderDeducted?: boolean;
   benchIlioAdded?: boolean;
@@ -217,7 +215,6 @@ export function buildUserJsonObject(params: BuildUserJsonParams) {
     slaughterMaturation: params.slaughterMaturation,
     useLeeFormula: params.useLeeFormula,
     ethnicityLee: params.ethnicityLee,
-    normalizeKerrToWeight: params.normalizeKerrToWeight,
     benchSittingDeducted: params.benchSittingDeducted,
     benchShoulderDeducted: params.benchShoulderDeducted,
     benchIlioAdded: params.benchIlioAdded,
@@ -277,7 +274,6 @@ export async function downloadGeneralFolderZip(store: GeneralFolderStore): Promi
         slaughterMaturation: rec.slaughterMaturation,
         useLeeFormula: rec.useLeeFormula,
         ethnicityLee: rec.ethnicityLee,
-        normalizeKerrToWeight: rec.normalizeKerrToWeight,
         benchSittingDeducted: rec.benchSittingDeducted,
         benchShoulderDeducted: rec.benchShoulderDeducted,
         benchIlioAdded: rec.benchIlioAdded,
@@ -339,7 +335,6 @@ export function parseSingleJsonObjectToRecords(rawObj: unknown, fallbackName: st
       slaughterMaturation: obj.slaughterMaturation === "auto" || obj.slaughterMaturation === "prepuber" || obj.slaughterMaturation === "puber" || obj.slaughterMaturation === "pospuber" ? obj.slaughterMaturation : void 0,
       useLeeFormula: typeof obj.useLeeFormula === "boolean" ? obj.useLeeFormula : void 0,
       ethnicityLee: obj.ethnicityLee === "caucasian" || obj.ethnicityLee === "african" || obj.ethnicityLee === "asian" ? obj.ethnicityLee : void 0,
-      normalizeKerrToWeight: typeof obj.normalizeKerrToWeight === "boolean" ? obj.normalizeKerrToWeight : void 0,
       benchSittingDeducted: typeof obj.benchSittingDeducted === "boolean" ? obj.benchSittingDeducted : void 0,
       benchShoulderDeducted: typeof obj.benchShoulderDeducted === "boolean" ? obj.benchShoulderDeducted : void 0,
       benchIlioAdded: typeof obj.benchIlioAdded === "boolean" ? obj.benchIlioAdded : void 0,

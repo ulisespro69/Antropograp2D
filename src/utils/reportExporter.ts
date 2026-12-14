@@ -882,8 +882,8 @@ export function renderSomatochartToPng(
     height,
   };
 }
-export const LEVEL_1_MEASURE_KEYS: (keyof IsakProfile)[] = ["bodyMass", "stature", "triceps", "subscapular", "biceps", "iliacCrest", "supraspinale", "abdominal", "frontThigh", "medialCalf", "armRelaxedGirth", "armFlexedGirth", "waistGirth", "hipGirth", "calfGirth", "humeral", "femoral"];
-export const LEVEL_2_ONLY_KEYS: (keyof IsakProfile)[] = ["sittingHeight", "sittingShoulderHeight", "benchHeight", "legLength", "armSpan", "pectoral", "axillary", "headGirth", "neckGirth", "forearmGirth", "wristGirth", "chestGirth", "thighGlutealGirth", "thighMidGirth", "ankleGirth", "acromialeRadiale", "radialeStylion", "midstylionDactylion", "iliospinaleHeight", "trochantericHeight", "trochTibialeLat", "tibialeLatHeight", "tibMedSphyrionTib", "ilioTibialeMed", "biacromial", "apAbdominal", "biiliocristal", "footLength", "transverseChest", "apChest", "biestyloid", "bitrochanteric"];
+export const LEVEL_1_MEASURE_KEYS: (keyof IsakProfile)[] = ["bodyMass", "stature", "triceps", "subscapular", "biceps", "pectoral", "axillary", "iliacCrest", "supraspinale", "abdominal", "frontThigh", "medialCalf", "armRelaxedGirth", "armFlexedGirth", "waistGirth", "hipGirth", "calfGirth", "humeral", "femoral"];
+export const LEVEL_2_ONLY_KEYS: (keyof IsakProfile)[] = ["sittingHeight", "sittingShoulderHeight", "benchHeight", "legLength", "armSpan", "headGirth", "neckGirth", "forearmGirth", "wristGirth", "chestGirth", "thighGlutealGirth", "thighMidGirth", "ankleGirth", "acromialeRadiale", "radialeStylion", "midstylionDactylion", "iliospinaleHeight", "trochantericHeight", "trochTibialeLat", "tibialeLatHeight", "tibMedSphyrionTib", "ilioTibialeMed", "biacromial", "apAbdominal", "biiliocristal", "footLength", "transverseChest", "apChest", "biestyloid", "bitrochanteric"];
 export function filterProfileByMode(profile: IsakProfile, mode: 'restricted' | 'complete'): IsakProfile {
   if (mode === "complete") return profile;
   const filtered: IsakProfile = {

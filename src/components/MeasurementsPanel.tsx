@@ -1179,6 +1179,18 @@ export const ISAK_TRIAL_MEASURES: IsakTrialMeasure[] = [{
   category: "skinfolds",
   level: 1
 }, {
+  key: "pectoral",
+  label: "Pectoral",
+  unit: "mm",
+  category: "skinfolds",
+  level: 1
+}, {
+  key: "axillary",
+  label: "Axilar",
+  unit: "mm",
+  category: "skinfolds",
+  level: 1
+}, {
   key: "iliacCrest",
   label: "Cresta Ilíaca",
   unit: "mm",

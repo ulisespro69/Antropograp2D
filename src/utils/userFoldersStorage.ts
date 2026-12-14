@@ -42,6 +42,7 @@ export interface UserEvaluationRecord {
   isCustomSport?: boolean;
   customSportData?: CustomSportSnapshot;
   selectedFatFormulaId?: string;
+  enabledOutOfScopeFormulas?: string[];
   slaughterEthnicity?: SlaughterEthnicity;
   slaughterMaturation?: SlaughterMaturationStage;
   useLeeFormula?: boolean;
@@ -169,6 +170,7 @@ export interface BuildUserJsonParams {
   isCustomSport?: boolean;
   customSportData?: CustomSportSnapshot;
   selectedFatFormulaId?: string;
+  enabledOutOfScopeFormulas?: string[];
   slaughterEthnicity?: SlaughterEthnicity;
   slaughterMaturation?: SlaughterMaturationStage;
   useLeeFormula?: boolean;
@@ -211,6 +213,7 @@ export function buildUserJsonObject(params: BuildUserJsonParams) {
     isCustomSport: params.isCustomSport,
     customSportData: params.customSportData,
     selectedFatFormulaId: params.selectedFatFormulaId,
+    enabledOutOfScopeFormulas: params.enabledOutOfScopeFormulas,
     slaughterEthnicity: params.slaughterEthnicity,
     slaughterMaturation: params.slaughterMaturation,
     useLeeFormula: params.useLeeFormula,
@@ -219,18 +222,24 @@ export function buildUserJsonObject(params: BuildUserJsonParams) {
     benchShoulderDeducted: params.benchShoulderDeducted,
     benchIlioAdded: params.benchIlioAdded,
     notes: params.notes,
-    fatFormulas: params.fatFormulas?.map(f => ({
-      id: f.id,
-      name: f.name,
-      equationType: f.equationType,
-      population: f.population,
-      caliper: f.caliper,
-      notes: f.notes || null,
-      applicable: f.applicable,
-      fatPercent: f.isAvailable && f.applicable ? f.fatPercent : null,
-      fatKg: f.isAvailable && f.applicable ? f.fatKg : null,
-      bodyDensity: f.bodyDensity || null
-    })),
+    fatFormulas: params.fatFormulas?.map(f => {
+      const isForced = Boolean(params.enabledOutOfScopeFormulas?.includes(f.id) || params.selectedFatFormulaId === f.id);
+      const canShow = f.isAvailable && (f.applicable || isForced);
+      return {
+        id: f.id,
+        name: f.name,
+        equationType: f.equationType,
+        population: f.population,
+        caliper: f.caliper,
+        notes: f.notes || null,
+        applicable: f.applicable,
+        reasonNotApplicable: f.reasonNotApplicable || null,
+        activatedByUser: !f.applicable && isForced,
+        fatPercent: canShow ? f.fatPercent : null,
+        fatKg: canShow ? f.fatKg : null,
+        bodyDensity: canShow ? (f.bodyDensity || null) : null
+      };
+    }),
     fourComponentFractionation: params.fourComponent,
     fiveComponentKerrFractionation: params.fiveComponent,
     heathCarterSomatotype: params.somatotype,
@@ -331,6 +340,7 @@ export function parseSingleJsonObjectToRecords(rawObj: unknown, fallbackName: st
       isCustomSport: typeof obj.isCustomSport === "boolean" ? obj.isCustomSport : void 0,
       customSportData: obj.customSportData && typeof obj.customSportData === "object" ? obj.customSportData : void 0,
       selectedFatFormulaId: typeof obj.selectedFatFormulaId === "string" ? obj.selectedFatFormulaId : void 0,
+      enabledOutOfScopeFormulas: Array.isArray(obj.enabledOutOfScopeFormulas) ? obj.enabledOutOfScopeFormulas.filter((x: unknown): x is string => typeof x === "string") : void 0,
       slaughterEthnicity: obj.slaughterEthnicity === "white" || obj.slaughterEthnicity === "black" ? obj.slaughterEthnicity : void 0,
       slaughterMaturation: obj.slaughterMaturation === "auto" || obj.slaughterMaturation === "prepuber" || obj.slaughterMaturation === "puber" || obj.slaughterMaturation === "pospuber" ? obj.slaughterMaturation : void 0,
       useLeeFormula: typeof obj.useLeeFormula === "boolean" ? obj.useLeeFormula : void 0,

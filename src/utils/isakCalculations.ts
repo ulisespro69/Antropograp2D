@@ -477,7 +477,6 @@ export function computeLeeMuscleMass(
   const effectiveAge = getEffectiveChronologicalAge(p);
   if (!isValidPositive(effectiveAge)) missing.push("Edad");
   const isAgeBlocked = isValidPositive(effectiveAge) && effectiveAge < CONSTANTES.LEE_2000.EDAD_MINIMA_ADULTOS;
-  if (isAgeBlocked) missing.push("Lee (2000) aplica solo a adultos (≥ 18 años)");
 
   const razaVal = CONSTANTES.LEE_2000.ETNIA[ethnicity] ?? 0;
   if (missing.length > 0) return {
@@ -507,7 +506,7 @@ export function computeLeeMuscleMass(
   const muscleMassKg = Math.max(0, Number(mme.toFixed(2)));
   return {
     isAvailable: true,
-    isAgeBlocked: false,
+    isAgeBlocked,
     muscleMassKg,
     muscleMassPercent: isValidPositive(p.bodyMass) ? Number((muscleMassKg / p.bodyMass * 100).toFixed(1)) : 0,
     cag: Number(CAG.toFixed(2)),
@@ -546,7 +545,6 @@ export function computePoortmansMuscleMass(
   const effectiveAge = getEffectiveChronologicalAge(p);
   if (!isValidPositive(effectiveAge)) missing.push("Edad");
   const isAgeBlocked = isValidPositive(effectiveAge) && effectiveAge > CONSTANTES.POORTMANS_2005.EDAD_MAXIMA_PEDIATRICA;
-  if (isAgeBlocked) missing.push("Poortmans (2005) aplica solo a niños y adolescentes (≤ 18 años)");
 
   const sexCode: 0 | 1 = p.sex === "M" ? 1 : 0;
   if (missing.length > 0) {
@@ -573,7 +571,7 @@ export function computePoortmansMuscleMass(
   const muscleMassKg = Math.max(0, Number(mmKgRaw.toFixed(2)));
   return {
     isAvailable: true,
-    isAgeBlocked: false,
+    isAgeBlocked,
     muscleMassKg,
     muscleMassPercent: isValidPositive(p.bodyMass) ? Number((muscleMassKg / p.bodyMass * 100).toFixed(1)) : 0,
     pbc: Number(PBC.toFixed(2)),
@@ -2279,16 +2277,17 @@ export function syncLandmarksFromIsak(p: IsakProfile): Record<LandmarkId, Point2
   };
 }
 /**
-* Cálculo de las 9 Fórmulas de Masa Grasa Antropométricas:
-* 1. Durnin & Womersley (1974) [Σ4 Siri]
-* 2. Sloan, Burt & Blyth (1962/1967) [Brozek]
-* 3. Wilmore & Behnke (1969/1970) [Siri]
-* 4. Jackson & Pollock (1978/1980) [Siri]
-* 5. Lewis (1978) [Siri - Sólo mujeres]
-* 6. Thorland (1984) [Siri - Requiere definir Sexo]
-* 7. Forsyth (1973) [Siri - Sólo hombres]
-* 8. Yuhasz (1962 / Carter) [Requiere definir Sexo]
-* 9. Slaughter et al. (1988) (8 años-18 años) [Σ2 Tríceps + Subescapular]
+* Cálculo de las 10 Fórmulas de Masa Grasa Antropométricas:
+* 1. Faulkner (1968) [Σ4]
+* 2. Durnin & Womersley (1974) [Σ4 Siri]
+* 3. Sloan, Burt & Blyth (1962/1967) [Brozek]
+* 4. Wilmore & Behnke (1969/1970) [Siri]
+* 5. Jackson & Pollock (1978/1980) [Siri]
+* 6. Lewis (1978) [Siri - Sólo mujeres]
+* 7. Thorland (1984) [Siri - Requiere definir Sexo]
+* 8. Forsyth (1973) [Siri - Sólo hombres]
+* 9. Yuhasz (1962 / Carter) [Requiere definir Sexo]
+* 10. Slaughter et al. (1988) (8 años-18 años) [Σ2 Tríceps + Subescapular]
 */
 export function computeFatFormulas(
   p: IsakProfile,
@@ -2302,7 +2301,26 @@ export function computeFatFormulas(
   const isMale = p.sex === "M";
   const iliacCrestVal = isValidPositive(p.iliacCrest) ? p.iliacCrest : 0;
 
-  // 1. Durnin & Womersley (1974): 16-72 años (requiere edad real para coeficientes c y m)
+  // 1. Faulkner (1968): Σ4 (Tríceps + Subescapular + Supraespinal + Abdominal)
+  const faulknerSkinfolds = [
+    { name: "Tríceps", val: p.triceps },
+    { name: "Subescapular", val: p.subscapular },
+    { name: "Supraespinal", val: p.supraspinale },
+    { name: "Abdominal", val: p.abdominal }
+  ];
+  const faulknerMissingList = faulknerSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
+  if (mass <= 0) faulknerMissingList.push("Masa Corporal");
+  const faulknerAvailable = faulknerMissingList.length === 0;
+  let faulknerPercent = 0;
+  let faulknerKg = 0;
+  if (faulknerAvailable) {
+    const sum4 = p.triceps + p.subscapular + p.supraspinale + p.abdominal;
+    const faul = CONSTANTES.MODELO_4C.FAULKNER_1968;
+    faulknerPercent = isMale ? sum4 * faul.PENDIENTE_H + faul.INTERCEPTO_H : sum4 * faul.PENDIENTE_M + faul.INTERCEPTO_M;
+    faulknerKg = mass * faulknerPercent / 100;
+  }
+
+  // 2. Durnin & Womersley (1974): 16-72 años (requiere edad real para coeficientes c y m)
   const durninSkinfolds = [
     { name: "Tríceps", val: p.triceps },
     { name: "Bíceps", val: p.biceps },
@@ -2313,7 +2331,7 @@ export function computeFatFormulas(
   const durninMissingList = durninSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) durninMissingList.push("Masa Corporal");
   if (!hasExplicitAge) durninMissingList.push("Edad (sin asumir 25 años)");
-  const durninAvailable = durninApplicable && durninMissingList.length === 0;
+  const durninAvailable = durninMissingList.length === 0;
   let durninDensity = 0;
   let durninPercent = 0;
   let durninKg = 0;
@@ -2371,7 +2389,7 @@ export function computeFatFormulas(
   const sloanMissingList = sloanSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) sloanMissingList.push("Masa Corporal");
   if (!hasExplicitAge) sloanMissingList.push("Edad (sin asumir 25 años)");
-  const sloanAvailable = sloanApplicable && sloanMissingList.length === 0;
+  const sloanAvailable = sloanMissingList.length === 0;
   let sloanDensity = 0;
   let sloanPercent = 0;
   let sloanKg = 0;
@@ -2392,7 +2410,7 @@ export function computeFatFormulas(
   const wilmoreMissingList = wilmoreSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) wilmoreMissingList.push("Masa Corporal");
   if (!hasExplicitAge) wilmoreMissingList.push("Edad (sin asumir 25 años)");
-  const wilmoreAvailable = wilmoreApplicable && wilmoreMissingList.length === 0;
+  const wilmoreAvailable = wilmoreMissingList.length === 0;
   let wilmoreDensity = 0;
   let wilmorePercent = 0;
   let wilmoreKg = 0;
@@ -2411,7 +2429,7 @@ export function computeFatFormulas(
   const jpMissingList = jpSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) jpMissingList.push("Masa Corporal");
   if (!hasExplicitAge) jpMissingList.push("Edad (sin asumir 25 años)");
-  const jpAvailable = jpApplicable && jpMissingList.length === 0;
+  const jpAvailable = jpMissingList.length === 0;
   let jpDensity = 0;
   let jpPercent = 0;
   let jpKg = 0;
@@ -2436,7 +2454,7 @@ export function computeFatFormulas(
   ];
   const lewisMissingList = lewisSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) lewisMissingList.push("Masa Corporal");
-  const lewisAvailable = lewisApplicable && lewisMissingList.length === 0;
+  const lewisAvailable = lewisMissingList.length === 0;
   let lewisDensity = 0;
   let lewisPercent = 0;
   let lewisKg = 0;
@@ -2454,7 +2472,7 @@ export function computeFatFormulas(
   const thorlandMissingList = thorlandSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) thorlandMissingList.push("Masa Corporal");
   if (!hasExplicitAge) thorlandMissingList.push("Edad (sin asumir 25 años)");
-  const thorlandAvailable = thorlandApplicable && thorlandMissingList.length === 0;
+  const thorlandAvailable = thorlandMissingList.length === 0;
   let thorlandDensity = 0;
   let thorlandPercent = 0;
   let thorlandKg = 0;
@@ -2478,7 +2496,7 @@ export function computeFatFormulas(
   ];
   const forsythMissingList = forsythSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) forsythMissingList.push("Masa Corporal");
-  const forsythAvailable = forsythApplicable && forsythMissingList.length === 0;
+  const forsythAvailable = forsythMissingList.length === 0;
   let forsythDensity = 0;
   let forsythPercent = 0;
   let forsythKg = 0;
@@ -2523,7 +2541,7 @@ export function computeFatFormulas(
   const slaughterMissingList = slaughterSkinfolds.filter(s => !isValidPositive(s.val)).map(s => s.name);
   if (mass <= 0) slaughterMissingList.push("Masa Corporal");
   if (slaughterNeedsAgeForTanner) slaughterMissingList.push("Edad (o estadio Tanner)");
-  const slaughterAvailable = slaughterApplicable && slaughterMissingList.length === 0;
+  const slaughterAvailable = slaughterMissingList.length === 0;
   let slaughterPercent = 0;
   let slaughterKg = 0;
   if (slaughterAvailable) {
@@ -2545,6 +2563,20 @@ export function computeFatFormulas(
   else if (slaughterAgeOutOfRange) slaughterNotes += " (Fuera de rango: solo 8–18 años)";
 
   return [{
+    id: "faulkner",
+    name: "Faulkner (1968)",
+    equationType: "Σ4",
+    population: "Deportistas y adultos (ecuación directa de % grasa por sexo)",
+    caliper: "Lange / Harpenden",
+    notes: "Σ4: Tríceps, Subescapular, Supraespinal, Abdominal",
+    applicable: true,
+    fatPercent: faulknerAvailable ? Number(faulknerPercent.toFixed(1)) : 0,
+    fatKg: faulknerAvailable ? Number(faulknerKg.toFixed(2)) : 0,
+    skinfoldsRequired: ["Tríceps", "Subescapular", "Supraespinal", "Abdominal"],
+    isAvailable: faulknerAvailable,
+    missingSkinfolds: faulknerMissingList,
+    belowMinFatWarning: faulknerAvailable && faulknerPercent < E.UMBRAL_MIN_FISIOLOGICO_PORC
+  }, {
     id: "durnin",
     name: "Durnin & Womersley",
     equationType: "Σ4 (Siri)",

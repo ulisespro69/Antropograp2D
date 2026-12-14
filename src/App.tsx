@@ -38,6 +38,7 @@ export interface LoadedSessionState {
   isCustomSport?: boolean;
   customSportData?: CustomSportSnapshot;
   selectedFatFormulaId?: string;
+  enabledOutOfScopeFormulas?: string[];
   slaughterEthnicity?: SlaughterEthnicity;
   slaughterMaturation?: SlaughterMaturationStage;
   useLeeFormula?: boolean;
@@ -272,6 +273,7 @@ export default function App() {
         isCustomSport: record.isCustomSport || false,
         customSportData: record.customSportData,
         selectedFatFormulaId: record.selectedFatFormulaId || "faulkner",
+        enabledOutOfScopeFormulas: record.enabledOutOfScopeFormulas || [],
         slaughterEthnicity: record.slaughterEthnicity || "white",
         slaughterMaturation: record.slaughterMaturation || "auto",
         useLeeFormula: Boolean(record.useLeeFormula),
@@ -310,6 +312,7 @@ export default function App() {
         isCustomSport: record.isCustomSport || false,
         customSportData: record.customSportData,
         selectedFatFormulaId: record.selectedFatFormulaId || "faulkner",
+        enabledOutOfScopeFormulas: record.enabledOutOfScopeFormulas || [],
         slaughterEthnicity: record.slaughterEthnicity || "white",
         slaughterMaturation: record.slaughterMaturation || "auto",
         useLeeFormula: Boolean(record.useLeeFormula),
@@ -390,6 +393,7 @@ export default function App() {
       isCustomSport: extras.isCustomSport,
       customSportData: extras.customSportData,
       selectedFatFormulaId: extras.selectedFatFormulaId,
+      enabledOutOfScopeFormulas: extras.enabledOutOfScopeFormulas,
       slaughterEthnicity: extras.slaughterEthnicity,
       slaughterMaturation: extras.slaughterMaturation,
       useLeeFormula: extras.useLeeFormula,

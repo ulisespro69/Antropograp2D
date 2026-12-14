@@ -97,6 +97,7 @@ export interface MonthlyGroupRow {
   label: string;
   unit: string;
   currentValue: string;
+  level?: 1 | 2;
 }
 
 export interface MonthlyGroup {
@@ -897,6 +898,17 @@ export function filterProfileByMode(profile: IsakProfile, mode: 'restricted' | '
 export function getEffectiveAgeYears(p: IsakProfile): number {
   return getEffectiveChronologicalAge(p);
 }
+function buildMonthlyMonthChunks(totalMonths: number): { startIdx: number; endIdx: number }[] {
+  const safeTotal = Math.max(6, totalMonths);
+  if (safeTotal <= 9) {
+    return [{ startIdx: 0, endIdx: safeTotal }];
+  }
+  const chunks: { startIdx: number; endIdx: number }[] = [];
+  for (let start = 0; start < safeTotal; start += 6) {
+    chunks.push({ startIdx: start, endIdx: Math.min(safeTotal, start + 6) });
+  }
+  return chunks;
+}
 export function buildCanonicalReportContent(data: ReportPayload) {
   const {
     monthlyGroups,
@@ -904,11 +916,11 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     selectedSport
   } = data;
   const profileMode = data.trialProfileMode || "restricted";
-  const hasEnteredLevel2Data = LEVEL_2_ONLY_KEYS.some(key => Number(data.isakProfile[key] || 0) > 0);
-  const effectiveMode: 'restricted' | 'complete' = profileMode === "complete" || hasEnteredLevel2Data ? "complete" : "restricted";
+  const effectiveMode: 'restricted' | 'complete' = profileMode;
   const isRestricted = effectiveMode === "restricted";
-  const p = filterProfileByMode(data.isakProfile, effectiveMode);
-  const hasAnyMeasure = (isRestricted ? LEVEL_1_MEASURE_KEYS : [...LEVEL_1_MEASURE_KEYS, ...LEVEL_2_ONLY_KEYS]).some(key => Number(p[key] || 0) > 0);
+  const p = data.isakProfile;
+  const allMeasureKeys: (keyof IsakProfile)[] = [...LEVEL_1_MEASURE_KEYS, ...LEVEL_2_ONLY_KEYS];
+  const hasAnyMeasure = allMeasureKeys.some(key => Number(p[key] || 0) > 0);
   const ageYears = getEffectiveChronologicalAge(p);
   const hasAnyProfileMeta = Boolean(p.athleteName?.trim() || p.evaluatorName?.trim() || p.sport?.trim() || p.measurementDate?.trim() || p.birthDate?.trim() || p.evaluationNumber?.trim() || ageYears > 0);
   const historyAll = data.historicalRecords || [];
@@ -941,7 +953,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     autoEvaluationNumber = matchIdx >= 0 ? matchIdx + 1 : historyAll.length + 1;
   }
   const explicitEvalNum = Number(p.evaluationNumber || 0);
-  const evaluationNumberLabel = explicitEvalNum > 0 ? String(explicitEvalNum) : hasHistory ? String(autoEvaluationNumber) : "";
+  const evaluationNumberLabel = explicitEvalNum > 0 ? String(explicitEvalNum) : hasAnyData ? String(autoEvaluationNumber) : "";
   const evaluatorNameLabel = p.evaluatorName?.trim() || "";
   const sportLabel = p.sport?.trim() || "";
   const hasSilhouette = !isRestricted && p.stature > 0;
@@ -960,25 +972,52 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     }
   }
   const hasMonthly = hasAnyMeasure || hasHistory;
-  const historyList = historyAll.slice(-6);
-  const slotProfiles: { dateLabel: string; profile: IsakProfile | null }[] = [];
-  for (let i = 0; i < 6; i++) if (i < historyList.length) slotProfiles.push({
-    dateLabel: historyList[i].evaluationDate || historyList[i].savedAt.slice(0, 10),
-    profile: filterProfileByMode(historyList[i].isakProfile, effectiveMode)
-  });else if (i === 0 && historyList.length === 0 && hasAnyMeasure) slotProfiles.push({
-    dateLabel: evalDateLabel,
-    profile: p
-  });else slotProfiles.push({
-    dateLabel: "",
-    profile: null
-  });
-  if (historyList.length > 0 && historyList.length < 6 && hasAnyMeasure) {
-    const lastHistDate = historyList[historyList.length - 1].evaluationDate;
-    if (evalDateLabel && evalDateLabel !== lastHistDate) slotProfiles[historyList.length] = {
-      dateLabel: evalDateLabel,
-      profile: p
-    };
+  const historyList = [...historyAll].sort((a, b) =>
+    (a.evaluationDate || a.savedAt.slice(0, 10)).localeCompare(b.evaluationDate || b.savedAt.slice(0, 10))
+  );
+  let list: { dateLabel: string; profile: IsakProfile }[] = [];
+  if (historyList.length === 0) {
+    if (hasAnyMeasure || evalDateLabel) {
+      list = [{
+        dateLabel: evalDateLabel,
+        profile: p
+      }];
+    }
+  } else {
+    list = historyList.map(rec => ({
+      dateLabel: rec.evaluationDate || rec.savedAt.slice(0, 10),
+      profile: rec.isakProfile
+    }));
+    if (hasAnyMeasure) {
+      const explicitNum = Number(p.evaluationNumber || 0);
+      const matchIdx = evalDateLabel
+        ? list.findIndex(item => item.dateLabel === evalDateLabel)
+        : explicitNum > list.length
+          ? -1
+          : list.length - 1;
+      if (matchIdx >= 0) {
+        list[matchIdx] = {
+          dateLabel: evalDateLabel || list[matchIdx].dateLabel,
+          profile: p
+        };
+      } else {
+        list.push({
+          dateLabel: evalDateLabel,
+          profile: p
+        });
+        if (evalDateLabel) {
+          list.sort((a, b) => (a.dateLabel || "").localeCompare(b.dateLabel || ""));
+        }
+      }
+    }
   }
+  const totalMonthSlots = Math.max(6, list.length);
+  const monthlyMonthHeaders = Array.from({ length: totalMonthSlots }, (_, idx) => `Mes ${idx + 1}`);
+  const slotProfiles: { dateLabel: string; profile: IsakProfile | null }[] = Array.from({ length: totalMonthSlots }, (_, idx) => (
+    list[idx]
+      ? { dateLabel: list[idx].dateLabel, profile: list[idx].profile }
+      : { dateLabel: "", profile: null }
+  ));
   const getSlotVal = (slotIdx: number, key: keyof IsakProfile) => {
     const prof = slotProfiles[slotIdx]?.profile;
     if (!prof || !key) return "";
@@ -1003,18 +1042,22 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     const v = Number(((prof.triceps || 0) + (prof.subscapular || 0) + (prof.biceps || 0) + (prof.iliacCrest || 0) + (prof.supraspinale || 0) + (prof.abdominal || 0) + (prof.frontThigh || 0) + (prof.medialCalf || 0)).toFixed(1));
     return v > 0 ? String(v) : "";
   };
+  const emptyMonthCells = Array.from({ length: totalMonthSlots }, () => "");
   const monthlyTableRows: { cells: string[]; isGroupHeader?: boolean }[] = [];
   if (hasMonthly) {
     monthlyTableRows.push({
       cells: ["Fecha de evaluación", ...slotProfiles.map(s => s.dateLabel)]
     });
     monthlyGroups.forEach(group => {
-      if (group.rows.length === 0) return;
+      const visibleRows = isRestricted
+        ? group.rows.filter(r => (r.level ?? (LEVEL_1_MEASURE_KEYS.includes(r.key) ? 1 : 2)) === 1)
+        : group.rows;
+      if (visibleRows.length === 0) return;
       monthlyTableRows.push({
-        cells: [group.category.toUpperCase(), "", "", "", "", "", ""],
+        cells: [group.category.toUpperCase(), ...emptyMonthCells],
         isGroupHeader: true
       });
-      group.rows.forEach(r => {
+      visibleRows.forEach(r => {
         const labelWithUnit = r.unit && r.unit !== "—" ? `${r.label} (${r.unit})` : r.label;
         monthlyTableRows.push({
           cells: [labelWithUnit, ...slotProfiles.map((_, idx) => getSlotVal(idx, r.key))]
@@ -1022,7 +1065,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       });
     });
     monthlyTableRows.push({
-      cells: ["SUMATORIAS DE PLIEGUES", "", "", "", "", "", ""],
+      cells: ["SUMATORIAS DE PLIEGUES", ...emptyMonthCells],
       isGroupHeader: true
     });
     const sum6Label = "Suma 6 pliegues (mm)";
@@ -1062,39 +1105,34 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   const safeText = (txt: string) => txt.replace(/Σ\s*/g, "Suma ").replace(/\u2212/g, "-").replace(/≥/g, ">=").replace(/≤/g, "<=");
   const isSlaughterMode = selectedFatFormulaId === "slaughter";
   const effectiveSelectedFat = computeFatFormulas(p, data.slaughterEthnicity || "white", data.slaughterMaturation || "auto").find(f => f.id === selectedFatFormulaId);
-  const useCustomFat = selectedFatFormulaId !== "faulkner" && Boolean(effectiveSelectedFat?.isAvailable && effectiveSelectedFat?.applicable);
+  const useCustomFat = selectedFatFormulaId !== "faulkner" && Boolean(effectiveSelectedFat?.isAvailable);
   const customFatPercent = useCustomFat ? effectiveSelectedFat?.fatPercent : void 0;
   const customMethodName = useCustomFat && effectiveSelectedFat ? `${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType})` : void 0;
   const requireCustomFat = Boolean(selectedFatFormulaId && selectedFatFormulaId !== "faulkner" && !isSlaughterMode);
   const customMissingFields = requireCustomFat && effectiveSelectedFat && !useCustomFat
-    ? (effectiveSelectedFat.applicable ? effectiveSelectedFat.missingSkinfolds : [effectiveSelectedFat.reasonNotApplicable || "Fórmula no aplicable"])
+    ? effectiveSelectedFat.missingSkinfolds
     : [];
-  const leeActivated = !isRestricted && !isSlaughterMode && Boolean(data.fourComponent.useLeeFormula);
-  const profileFor4C = isRestricted ? {
-    ...p,
-    biestyloid: data.isakProfile.biestyloid > 0 ? data.isakProfile.biestyloid : p.biestyloid,
-    thighMidGirth: isSlaughterMode && data.isakProfile.thighMidGirth > 0 ? data.isakProfile.thighMidGirth : p.thighMidGirth
-  } : p;
-  const effectiveFourComponent = computeFourComponent(profileFor4C, customFatPercent, customMethodName, leeActivated, data.fourComponent.leeResult?.ethnicity || "caucasian", void 0, isSlaughterMode, requireCustomFat, customMissingFields);
+  const leeActivated = !isSlaughterMode && Boolean(data.fourComponent.useLeeFormula);
+  const effectiveFourComponent = computeFourComponent(p, customFatPercent, customMethodName, leeActivated, data.fourComponent.leeResult?.ethnicity || "caucasian", void 0, isSlaughterMode, requireCustomFat, customMissingFields);
   const leeAvailable = Boolean(!isSlaughterMode && leeActivated && effectiveFourComponent.leeResult?.isAvailable);
   let selectedFatLabel = "Faulkner (Suma 4)";
   if (useCustomFat && effectiveSelectedFat) {
+    const outOfScopeTag = !effectiveSelectedFat.applicable ? ` [No aplica: ${effectiveSelectedFat.reasonNotApplicable || "fuera de criterio"}]` : "";
     if (isSlaughterMode && effectiveSelectedFat.slaughterMeta) {
       const sMeta = effectiveSelectedFat.slaughterMeta;
       const tannerTxt = sMeta.intercept !== void 0 ? ` · ${sMeta.stageLabel} (${sMeta.tannerLabel}, I=${sMeta.intercept})` : "";
-      selectedFatLabel = safeText(`Slaughter et al. (1988) (${effectiveSelectedFat.equationType}${tannerTxt})`);
+      selectedFatLabel = safeText(`Slaughter et al. (1988) (${effectiveSelectedFat.equationType}${tannerTxt})${outOfScopeTag}`);
     } else {
       const densText = effectiveSelectedFat.bodyDensity ? ` · D = ${effectiveSelectedFat.bodyDensity}` : "";
-      selectedFatLabel = safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType}${densText})`);
+      selectedFatLabel = safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.equationType}${densText})${outOfScopeTag}`);
     }
   } else if (selectedFatFormulaId && selectedFatFormulaId !== "faulkner" && effectiveSelectedFat) {
+    const outOfScopePrefix = !effectiveSelectedFat.applicable ? `${effectiveSelectedFat.reasonNotApplicable || "No aplica"} · ` : "";
     selectedFatLabel = isSlaughterMode
-      ? safeText(`${effectiveSelectedFat.name} (pendiente Tríceps/Subescapular)`)
-      : !effectiveSelectedFat.applicable
-        ? safeText(`${effectiveSelectedFat.name} (${effectiveSelectedFat.reasonNotApplicable || "No aplica"})`)
-        : effectiveSelectedFat.missingAge
-          ? safeText(`${effectiveSelectedFat.name} (Faltan: ${effectiveSelectedFat.missingSkinfolds.join(", ")})`)
-          : safeText(`${effectiveSelectedFat.name} (faltan pliegues: ${effectiveSelectedFat.missingSkinfolds.join(", ")})`);
+      ? safeText(`${effectiveSelectedFat.name} (${outOfScopePrefix}pendiente Tríceps/Subescapular)`)
+      : effectiveSelectedFat.missingAge
+        ? safeText(`${effectiveSelectedFat.name} (${outOfScopePrefix}Faltan: ${effectiveSelectedFat.missingSkinfolds.join(", ")})`)
+        : safeText(`${effectiveSelectedFat.name} (${outOfScopePrefix}faltan pliegues: ${effectiveSelectedFat.missingSkinfolds.join(", ")})`);
   }
   const ethnicityLabels: Record<string, string> = {
     caucasian: "Caucásico (0)",
@@ -1115,16 +1153,12 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   const ffmPercent = is4CComplete && bodyMassVal > 0 ? Number((ffmKg / bodyMassVal * 100).toFixed(1)) : 0;
   const comp4CRows: string[][] = [];
   if (is4CComplete) {
-    const signedUnexplainedKg = effectiveFourComponent.unexplainedKg > 0 ? `+${effectiveFourComponent.unexplainedKg}` : `${effectiveFourComponent.unexplainedKg}`;
-    const signedUnexplainedPct = effectiveFourComponent.unexplainedPercent > 0 ? `+${effectiveFourComponent.unexplainedPercent}` : `${effectiveFourComponent.unexplainedPercent}`;
     comp4CRows.push(
       ["Masa Grasa", `${effectiveFourComponent.fatMassKg} kg`, `${effectiveFourComponent.fatMassPercent}%`, selectedFatLabel],
       ["Masa Muscular", `${effectiveFourComponent.muscleMassKg} kg`, `${effectiveFourComponent.muscleMassPercent}%`, muscleMethodLabel],
       ["Masa Ósea", `${effectiveFourComponent.boneMassKg} kg`, `${effectiveFourComponent.boneMassPercent}%`, boneMethodLabel],
       ["Masa Residual", `${effectiveFourComponent.residualMassKg} kg`, `${effectiveFourComponent.residualMassPercent}%`, residualMethodLabel],
-      ["Masa Libre de Grasa (MLG)", `${ffmKg} kg`, `${ffmPercent}%`, "Masa Corporal - Masa Grasa"],
-      ["Suma de componentes", `${effectiveFourComponent.sumMassKg} kg`, `${effectiveFourComponent.sumPercent}%`, "Grasa + Muscular + Ósea + Residual"],
-      ["% sin explicar", `${signedUnexplainedKg} kg`, `${signedUnexplainedPct}%`, effectiveFourComponent.unexplainedExceeded ? "ADVERTENCIA: supera +/-3% (Peso medido - Suma 4C)" : "Dentro de tolerancia (+/-3%)"]
+      ["Masa Libre de Grasa (MLG)", `${ffmKg} kg`, `${ffmPercent}%`, "Masa Corporal - Masa Grasa"]
     );
   } else if (hasAnyMeasure) {
     const missing4CTxt = effectiveFourComponent.missingFields4C?.length ? `Faltan: ${effectiveFourComponent.missingFields4C.join(", ")}` : "Datos incompletos";
@@ -1133,26 +1167,31 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       ["Masa Muscular", "—", "—", missing4CTxt],
       ["Masa Ósea", "—", "—", missing4CTxt],
       ["Masa Residual", "—", "—", missing4CTxt],
-      ["Suma de componentes", "—", "—", "No calculado (faltan datos obligatorios)"],
-      ["% sin explicar", "—", "—", "No calculado (faltan datos obligatorios)"]
+      ["Masa Libre de Grasa (MLG)", "—", "—", "Masa Corporal - Masa Grasa"]
     );
   }
   const comp4CWarningsList: string[] = [];
-  if (is4CComplete && effectiveFourComponent.unexplainedExceeded) {
-    comp4CWarningsList.push(`Advertencia 4C: El % sin explicar (${effectiveFourComponent.unexplainedPercent > 0 ? `+${effectiveFourComponent.unexplainedPercent}` : effectiveFourComponent.unexplainedPercent}%) supera +/-${CONSTANTES.MODELO_4C.LIMITE_SIN_EXPLICAR_PORC}%.`);
-  }
   if (is4CComplete && effectiveFourComponent.fatMassPercent < CONSTANTES.ECUACIONES_GRASA.UMBRAL_MIN_FISIOLOGICO_PORC) {
     comp4CWarningsList.push("Advertencia: % grasa < 3 % (por debajo del mínimo fisiológico).");
   }
   if (is4CComplete && effectiveFourComponent.outOfRangeMessage) {
     comp4CWarningsList.push(`Advertencia 4C: ${effectiveFourComponent.outOfRangeMessage}`);
   }
+  if (is4CComplete && effectiveSelectedFat && !effectiveSelectedFat.applicable && selectedFatFormulaId !== "faulkner") {
+    comp4CWarningsList.push(`Fórmula de grasa activada por criterio del usuario (${effectiveSelectedFat.reasonNotApplicable || "No aplica al perfil actual"}).`);
+  }
+  if (is4CComplete && !isSlaughterMode && leeAvailable && effectiveFourComponent.leeResult?.isAgeBlocked) {
+    comp4CWarningsList.push("Lee (2000) aplica solo a adultos (>= 18 años); activada por criterio del usuario.");
+  }
+  if (is4CComplete && isSlaughterMode && effectiveFourComponent.poortmansResult?.isAgeBlocked) {
+    comp4CWarningsList.push("Poortmans (2005) aplica solo a niños y adolescentes (<= 18 años); activada por criterio del usuario.");
+  }
   const comp4CWarning = comp4CWarningsList.join(" ");
   const comp4CMissingNote = !is4CComplete && hasAnyMeasure && effectiveFourComponent.missingFields4C?.length
     ? `Modelo 4C incompleto (sin cálculos parciales). Faltan datos obligatorios: ${effectiveFourComponent.missingFields4C.join(", ")}.`
     : "";
-  const rochaKerrNote = "Nota metodológica: Rocha y Kerr usan modelos distintos; el hueso no es intercambiable entre 4C y 5C.";
-  const leeDetailRows: string[][] = is4CComplete && !isSlaughterMode && leeAvailable && effectiveFourComponent.leeResult ? [["Estado Lee (2000)", "Activa y calculada (adultos >= 18 años)"], ["Etnia / Raza aplicada", ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity], ["Perímetros Corregidos (CAG / CTG / CCG)", `Brazo: ${effectiveFourComponent.leeResult.cag} cm · Muslo: ${effectiveFourComponent.leeResult.ctg} cm · Pantorrilla: ${effectiveFourComponent.leeResult.ccg} cm`], ["Masa Muscular Esquelética (MME)", `${effectiveFourComponent.leeResult.muscleMassKg} kg (${effectiveFourComponent.leeResult.muscleMassPercent}% del peso total)`]] : [];
+  const rochaKerrNote = "";
+  const leeDetailRows: string[][] = is4CComplete && !isSlaughterMode && leeAvailable && effectiveFourComponent.leeResult ? [["Estado Lee (2000)", effectiveFourComponent.leeResult.isAgeBlocked ? "Activa por usuario (fuera de rango >= 18 años)" : "Activa y calculada (adultos >= 18 años)"], ["Etnia / Raza aplicada", ethnicityLabels[effectiveFourComponent.leeResult.ethnicity] || effectiveFourComponent.leeResult.ethnicity], ["Perímetros Corregidos (CAG / CTG / CCG)", `Brazo: ${effectiveFourComponent.leeResult.cag} cm · Muslo: ${effectiveFourComponent.leeResult.ctg} cm · Pantorrilla: ${effectiveFourComponent.leeResult.ccg} cm`], ["Masa Muscular Esquelética (MME)", `${effectiveFourComponent.leeResult.muscleMassKg} kg (${effectiveFourComponent.leeResult.muscleMassPercent}% del peso total)`]] : [];
   const formatZ = (z?: number) => z === void 0 ? "—" : `${z > 0 ? "+" : ""}${z}`;
   const effectiveFiveComponent = computeFiveComponent(p);
   const is5CComplete = Boolean(!isRestricted && effectiveFiveComponent.isComplete);
@@ -1186,16 +1225,10 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   const signedErr5CPct = effectiveFiveComponent.closureErrorPercent > 0 ? `+${effectiveFiveComponent.closureErrorPercent}` : `${effectiveFiveComponent.closureErrorPercent}`;
   const comp5CIndicatorsRows: string[][] = is5CComplete
     ? [
-        ["Suma de los 5 tejidos (sin ajustar)", `${effectiveFiveComponent.rawTotalKg} kg`],
         ["Peso medido (W)", `${massLabel}`],
         ["Error de cierre (Suma - Peso medido)", `${signedDiff5CKg} kg (${signedErr5CPct}%)`],
-        ["Modo de cálculo 5C", "Valores originales sin ajustar (Kerr 1988)"],
-        ...(p.sittingHeightEstimated ? [["Talla sentado utilizada", `${p.sittingHeight} cm · ESTIMADA (52% de la estatura)`]] : []),
-        ...(effectiveFiveComponent.assumedAdultSkinCsa ? [["Edad para CSA piel", "Sin edad ingresada (CSA adulto >= 12 años asumida)"]] : []),
         ["Desglose Óseo (Cabeza / Cuerpo)", `Cabeza: ${headBoneTxt} · Cuerpo: ${bodyBoneTxt}`],
-        ["Índice Músculo-Óseo (IMO)", `${effectiveFiveComponent.muscleToBoneRatio} kg/kg (Techo ref. Holway: ${imoCeiling} kg/kg · Máx. potencial muscular: ${maxMuscleTxt})`],
-        ["Índice Adiposo / Muscular (IAM)", `${effectiveFiveComponent.adiposeToMuscleRatio}`],
-        ["Área Superficial Corporal (SA)", `${effectiveFiveComponent.bodySurfaceArea} m² (CSA: ${effectiveFiveComponent.csaConstant ?? "—"}, espesor piel: ${effectiveFiveComponent.skinThickness ?? "—"} mm)`]
+        ["Índice Músculo-Óseo (IMO)", `${effectiveFiveComponent.muscleToBoneRatio} kg/kg (Techo ref. Holway: ${imoCeiling} kg/kg · Máx. potencial muscular: ${maxMuscleTxt})`]
       ]
     : hasComp5C
       ? [["Estado Kerr 5C (1988)", `Incompleto (sin cálculos parciales). Faltan datos obligatorios: ${effectiveFiveComponent.missingFields?.join(", ") || "—"}`]]
@@ -1216,7 +1249,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   const proportionalityRows: string[][] = isRestricted
     ? []
     : data.proportionalities
-        .filter(item => item.resultValue !== "Sin datos")
+        .filter(item => item.resultValue !== "Sin datos" && !item.indexName.includes("(IMC)") && !item.indexName.includes("(ICC)"))
         .map(item => [item.indexName, item.resultValue, item.classification, item.sports.length > 0 ? item.sports.join(", ") : "—"]);
   const hasProportionalities = !isRestricted && proportionalityRows.length > 0;
   const computedSomato = p.bodyMass > 0 && p.stature > 0 && p.triceps > 0 && p.subscapular > 0 && p.supraspinale > 0 && p.medialCalf > 0 && p.armFlexedGirth > 0 && p.calfGirth > 0 && p.humeral > 0 && p.femoral > 0 ? computeSomatotype(p) : null;
@@ -1294,7 +1327,7 @@ export function buildCanonicalReportContent(data: ReportPayload) {
   })();
   const top10SportRankingRows: string[][] = effectiveSportRanking
     ? effectiveSportRanking.items.slice(0, 10).map(item => {
-        const rankStr = `#${item.rank}${item.isTiedRank ? " (Empate)" : ""}`;
+        const rankStr = `#${item.rank}`;
         const sportStr = `${item.canonicalName}${item.hasMexicanTag ? " (Mexicano)" : ""}`;
         const propStr = `${item.proportionalityScore}% (${item.principalMatchedCount}/${item.principalActiveCount} princ. · ${item.matchCount}/${item.activeIndicesCount})`;
         const somatoStr =
@@ -1343,6 +1376,8 @@ export function buildCanonicalReportContent(data: ReportPayload) {
     evaluatorNameLabel,
     sportLabel,
     silhouetteDimensionsRows,
+    monthlyMonthHeaders,
+    totalMonthSlots,
     monthlyTableRows,
     vpcRows,
     comp4CRows,
@@ -1385,8 +1420,8 @@ export async function exportAnthropometryPdf(
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 15;
-  const topMargin = content.isRestricted ? 11 : 15;
-  const bottomMargin = content.isRestricted ? 12 : 15;
+  const topMargin = 15;
+  const bottomMargin = 15;
   const contentWidth = pageWidth - 30;
   const getFinalY = (): number => (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? topMargin;
   const ensureSpace = (neededMm: number, currentY: number) => {
@@ -1398,27 +1433,27 @@ export async function exportAnthropometryPdf(
   };
   const drawSectionBanner = (title: string, y: number, minSpaceAfter = 28) => {
     const startY = ensureSpace(minSpaceAfter, y);
-    const bannerH = content.isRestricted ? 7 : 7.5;
+    const bannerH = 7.5;
     doc.setFillColor(15, 118, 110);
     doc.roundedRect(margin, startY, contentWidth, bannerH, 1.2, 1.2, "F");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(content.isRestricted ? 9.5 : 10);
+    doc.setFontSize(10);
     doc.setTextColor(255, 255, 255);
-    doc.text(title, 18, startY + (content.isRestricted ? 4.8 : 5.1));
-    return startY + bannerH + (content.isRestricted ? 1.5 : 2);
+    doc.text(title, 18, startY + 5.1);
+    return startY + bannerH + 2;
   };
-  const bannerH = content.isRestricted ? 14.5 : 16;
+  const bannerH = 16;
   doc.setFillColor(15, 23, 42);
   doc.roundedRect(margin, topMargin, contentWidth, bannerH, 1.5, 1.5, "F");
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(content.isRestricted ? 12.5 : 13);
+  doc.setFontSize(13);
   doc.setTextColor(255, 255, 255);
-  doc.text("REPORTE DE EVALUACIÓN ANTROPOMÉTRICA", 19, topMargin + (content.isRestricted ? 6.2 : 7));
+  doc.text("REPORTE DE EVALUACIÓN ANTROPOMÉTRICA", 19, topMargin + 7);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(content.isRestricted ? 9 : 9.5);
+  doc.setFontSize(9.5);
   doc.setTextColor(255, 255, 255);
-  doc.text(content.headerSubtitle, 19, topMargin + (content.isRestricted ? 11.4 : 12.5));
-  let y = topMargin + bannerH + (content.isRestricted ? 2.5 : 3);
+  doc.text(content.headerSubtitle, 19, topMargin + 12.5);
+  let y = topMargin + bannerH + 3;
   autoTable(doc, {
     startY: y,
     margin: {
@@ -1428,8 +1463,8 @@ export async function exportAnthropometryPdf(
     tableWidth: contentWidth,
     theme: "grid",
     styles: {
-      fontSize: content.isRestricted ? 8.0 : 8.5,
-      cellPadding: content.isRestricted ? 1.5 : 2.1,
+      fontSize: 8.5,
+      cellPadding: 2.1,
       textColor: [15, 23, 42],
       lineColor: [203, 213, 225],
       lineWidth: .2,
@@ -1469,9 +1504,11 @@ export async function exportAnthropometryPdf(
       }
     }
   });
-  y = getFinalY() + (content.isRestricted ? 3.5 : 6);
+  y = getFinalY() + 5;
+  let pdfSec = 0;
+  const nextPdfSec = () => ++pdfSec;
   if (content.hasSilhouette && silhouetteImg) {
-    y = drawSectionBanner("1. SILUETA ANTROPOMÉTRICA 2D: MEDIDAS, PUNTOS Y NOMBRES", y);
+    y = drawSectionBanner(`${nextPdfSec()}. SILUETA ANTROPOMÉTRICA 2D: MEDIDAS, PUNTOS Y NOMBRES`, y);
     const silStartY = y;
     const silW = 74;
     const silAspect = silhouetteImg.height / silhouetteImg.width;
@@ -1524,7 +1561,7 @@ export async function exportAnthropometryPdf(
     y = Math.max(silStartY + silH, getFinalY()) + 5;
   }
   if (content.hasVpc && content.vpcRows.length > 0) {
-    y = drawSectionBanner("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)", y, 52);
+    y = drawSectionBanner(`${nextPdfSec()}. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)`, y, 52);
     autoTable(doc, {
       startY: y,
       margin: {
@@ -1559,93 +1596,75 @@ export async function exportAnthropometryPdf(
         }
       }
     });
-    y = getFinalY() + 7;
+    y = getFinalY() + 5;
   } else if (content.vpcOutOfRangeNote) {
-    y = drawSectionBanner("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)", y, 22);
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(203, 213, 225);
-    doc.roundedRect(margin, y, contentWidth, 9, 1.5, 1.5, "FD");
+    y = drawSectionBanner(`${nextPdfSec()}. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)`, y, 22);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
     doc.setTextColor(71, 85, 105);
-    doc.text(content.vpcOutOfRangeNote, margin + 3, y + 5.8);
-    y += 13;
+    doc.text(content.vpcOutOfRangeNote, margin, y + 3.5);
+    y += 8;
   }
   if (content.hasMonthly && content.monthlyTableRows.length > 0) {
-    if (content.hasSilhouette && !content.hasVpc && !content.vpcOutOfRangeNote) {
-      doc.addPage();
-      y = topMargin;
-    } else y = ensureSpace(45, y);
-    y = drawSectionBanner(content.hasVpc || content.vpcOutOfRangeNote ? "3. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS" : "2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS", y);
-    autoTable(doc, {
-      startY: y,
-      margin: {
-        left: margin,
-        right: margin
-      },
-      tableWidth: contentWidth,
-      theme: "grid",
-      styles: {
-        fontSize: content.isRestricted ? 6.8 : 7.4,
-        cellPadding: content.isRestricted ? 1.12 : 1.7,
-        textColor: [15, 23, 42],
-        lineColor: [203, 213, 225],
-        lineWidth: .2,
-        valign: "middle",
-        overflow: "linebreak"
-      },
+    y = ensureSpace(32, y);
+    y = drawSectionBanner(`${nextPdfSec()}. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS`, y);
+    const monthChunks = buildMonthlyMonthChunks(content.totalMonthSlots);
+    monthChunks.forEach((chunk, chunkIdx) => {
+      const colCount = chunk.endIdx - chunk.startIdx;
+      const labelWidth = colCount <= 6 ? 66 : colCount === 7 ? 61 : colCount === 8 ? 56 : 49.5;
+      const monthWidth = Number(((contentWidth - labelWidth) / colCount).toFixed(2));
+      const fontSize = colCount <= 6 ? 7.4 : colCount === 7 ? 7.0 : colCount === 8 ? 6.7 : 6.3;
+      const cellPadding = colCount <= 6 ? 1.7 : colCount === 7 ? 1.5 : colCount === 8 ? 1.3 : 1.1;
+      const colStyles: Record<number, { cellWidth: number; fontStyle?: "bold"; halign?: "center" }> = {
+        0: { cellWidth: labelWidth, fontStyle: "bold" }
+      };
+      for (let i = 1; i <= colCount; i++) {
+        colStyles[i] = { cellWidth: monthWidth, halign: "center" };
+      }
+      if (chunkIdx > 0) {
+        y = ensureSpace(28, y + 3);
+      }
+      autoTable(doc, {
+        startY: y,
+        margin: {
+          left: margin,
+          right: margin
+        },
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          fontSize,
+          cellPadding,
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: .2,
+          valign: "middle",
+          overflow: "linebreak"
+        },
       headStyles: {
         fillColor: [15, 118, 110],
         textColor: [255, 255, 255],
         fontStyle: "bold",
         halign: "center"
       },
-      head: [["Medida Antropométrica", "Mes 1", "Mes 2", "Mes 3", "Mes 4", "Mes 5", "Mes 6"]],
+      head: [["Medida Antropométrica", ...content.monthlyMonthHeaders.slice(chunk.startIdx, chunk.endIdx)]],
       body: content.monthlyTableRows.map(r => r.isGroupHeader ? [{
         content: r.cells[0],
-        colSpan: 7,
-        styles: {
-          fillColor: [226, 232, 240],
-          textColor: [15, 23, 42],
-          fontStyle: "bold",
-          halign: "left"
-        }
-      }] : r.cells),
-      columnStyles: {
-        0: {
-          cellWidth: 66,
-          fontStyle: "bold"
-        },
-        1: {
-          cellWidth: 19,
-          halign: "center"
-        },
-        2: {
-          cellWidth: 19,
-          halign: "center"
-        },
-        3: {
-          cellWidth: 19,
-          halign: "center"
-        },
-        4: {
-          cellWidth: 19,
-          halign: "center"
-        },
-        5: {
-          cellWidth: 19,
-          halign: "center"
-        },
-        6: {
-          cellWidth: 19,
-          halign: "center"
-        }
-      }
+          colSpan: 1 + colCount,
+          styles: {
+            fillColor: [226, 232, 240],
+            textColor: [15, 23, 42],
+            fontStyle: "bold",
+            halign: "left"
+          }
+        }] : [r.cells[0], ...r.cells.slice(1 + chunk.startIdx, 1 + chunk.endIdx)]),
+        columnStyles: colStyles
+      });
+      y = getFinalY() + (chunkIdx < monthChunks.length - 1 ? 3 : 5);
     });
-    y = getFinalY() + (content.isRestricted ? 3.5 : 7);
   }
   if (content.hasComp4C || content.hasComp5C) {
-    y = drawSectionBanner(content.hasComp5C ? "4. COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "4. COMPOSICIÓN CORPORAL (4 COMPONENTES)", y, content.isRestricted ? 24 : 32);
+    y = drawSectionBanner(`${nextPdfSec()}. ${content.hasComp5C ? "COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "COMPOSICIÓN CORPORAL (4 COMPONENTES)"}`, y, 32);
     if (content.hasComp4C) {
       autoTable(doc, {
         startY: y,
@@ -1656,8 +1675,8 @@ export async function exportAnthropometryPdf(
         tableWidth: contentWidth,
         theme: "grid",
         styles: {
-          fontSize: content.isRestricted ? 7.5 : 7.8,
-          cellPadding: content.isRestricted ? 1.55 : 2.1,
+          fontSize: 7.8,
+          cellPadding: 2.1,
           textColor: [15, 23, 42],
           lineColor: [203, 213, 225],
           lineWidth: .2,
@@ -1704,7 +1723,6 @@ export async function exportAnthropometryPdf(
       };
       if (content.comp4CMissingNote) drawPdfNote(content.comp4CMissingNote, true);
       if (content.comp4CWarning) drawPdfNote(content.comp4CWarning, true);
-      drawPdfNote(content.rochaKerrNote, false);
       y += 1.5;
     }
     if (content.leeDetailRows.length > 0) {
@@ -1846,16 +1864,12 @@ export async function exportAnthropometryPdf(
       if (content.comp5CSittingEstNote) drawPdf5CNote(content.comp5CSittingEstNote, true);
       if (content.comp5CWarning) drawPdf5CNote(content.comp5CWarning, true);
       if (content.comp5COutOfRangeNote) drawPdf5CNote(content.comp5COutOfRangeNote, true);
-      if (!content.hasComp4C) drawPdf5CNote(content.rochaKerrNote, false);
       y += 4;
     } else y += 3;
   }
   if (content.hasProportionalities && content.proportionalityRows.length > 0) {
-    if (y > 165) {
-      doc.addPage();
-      y = topMargin;
-    }
-    y = drawSectionBanner("5. PROPORCIONALIDADES (RESULTADOS Y DEPORTES RECOMENDADOS)", y);
+    y = ensureSpace(38, y);
+    y = drawSectionBanner(`${nextPdfSec()}. PROPORCIONALIDADES (RESULTADOS Y DEPORTES RECOMENDADOS)`, y);
     autoTable(doc, {
       startY: y,
       margin: {
@@ -1901,30 +1915,49 @@ export async function exportAnthropometryPdf(
         }
       }
     });
-    y = getFinalY() + 6;
+    y = getFinalY() + 5;
     if (content.hasTop10Ranking && content.top10SportRankingRows.length > 0) {
-      const rankingEvalNote = "Cómo se evaluó: El ranking se ordena al 100% según los índices de proporcionalidad corporal (6 principales ×2 pts y complementarios ×1 pt). Cuando hay empate, sube primero el deporte cuyo somatotipo de referencia es más cercano al del atleta medido (menor distancia d). La composición corporal (% grasa e IMO) se evalúa aparte como indicador del estado físico actual.";
+      const rankingEvalPrefix = "Cómo se evaluó: ";
+      const rankingEvalBody = "El ranking se ordena al 100% según los índices de proporcionalidad corporal (6 principales ×2 pts y complementarios ×1 pt). Cuando hay empate, sube primero el deporte cuyo somatotipo de referencia es más cercano al del atleta medido (menor distancia d). La composición corporal (% grasa e IMO) se evalúa aparte como indicador del estado físico actual.";
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.6);
-      const noteLines = doc.splitTextToSize(rankingEvalNote, contentWidth - 4);
-      const noteHeight = noteLines.length * 3.6 + 2.5;
-      y = ensureSpace(45 + noteHeight, y);
-      doc.setFillColor(238, 242, 255);
-      doc.setDrawColor(199, 210, 254);
-      doc.roundedRect(margin, y, contentWidth, 7.5, 1.2, 1.2, "FD");
+      doc.setFontSize(7.8);
+      const noteLines = doc.splitTextToSize(`${rankingEvalPrefix}${rankingEvalBody}`, contentWidth);
+      const noteHeight = noteLines.length * 3.7;
+      y = ensureSpace(28 + noteHeight, y);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
+      doc.setFontSize(9);
+      doc.setTextColor(49, 46, 129);
+      doc.text("Top 10 — Ranking de Deportes Compatibles (100% Índices de Proporcionalidad)", margin, y + 3.5);
+      y += 7;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.8);
       doc.setTextColor(30, 27, 75);
-      doc.text("Top 10 — Ranking de Deportes Compatibles (100% Índices de Proporcionalidad)", margin + 3, y + 4.8);
-      y += 9;
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(226, 232, 240);
-      doc.roundedRect(margin, y, contentWidth, noteHeight, 1, 1, "FD");
+      const prefixW = doc.getTextWidth(rankingEvalPrefix);
+      doc.text(rankingEvalPrefix, margin, y);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.6);
-      doc.setTextColor(51, 65, 85);
-      doc.text(noteLines, margin + 2, y + 3.6);
-      y += noteHeight + 2.2;
+      doc.setTextColor(71, 85, 105);
+      const firstLineMaxW = contentWidth - prefixW;
+      const words = rankingEvalBody.split(" ");
+      let firstLine = "";
+      let consumedIdx = 0;
+      for (let i = 0; i < words.length; i++) {
+        const candidate = firstLine ? `${firstLine} ${words[i]}` : words[i];
+        if (doc.getTextWidth(candidate) <= firstLineMaxW) {
+          firstLine = candidate;
+          consumedIdx = i + 1;
+        } else {
+          break;
+        }
+      }
+      doc.text(firstLine, margin + prefixW, y);
+      const restText = words.slice(consumedIdx).join(" ");
+      let usedLines = 1;
+      if (restText) {
+        const restLines = doc.splitTextToSize(restText, contentWidth);
+        doc.text(restLines, margin, y + 3.6);
+        usedLines += restLines.length;
+      }
+      y += usedLines * 3.6 + 2.5;
       autoTable(doc, {
         startY: y,
         margin: { left: margin, right: margin },
@@ -1956,16 +1989,12 @@ export async function exportAnthropometryPdf(
           3: { cellWidth: 40 },
         },
       });
-      y = getFinalY() + 6;
+      y = getFinalY() + 5;
     }
   }
   if (content.hasSomatotype && somatoImg) {
-    if (content.isRestricted) {
-      y = ensureSpace(135, y);
-    } else {
-      y = ensureSpace(58, y);
-    }
-    y = drawSectionBanner(content.isRestricted ? "6. SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA" : "6. SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA 2D", y);
+    y = ensureSpace(38, y);
+    y = drawSectionBanner(`${nextPdfSec()}. ${content.isRestricted ? "SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA" : "SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA 2D"}`, y);
     autoTable(doc, {
       startY: y,
       margin: {
@@ -2102,7 +2131,7 @@ export async function exportAnthropometryPdf(
       y = getFinalY() + 4;
     }
     const somatoAspect = somatoImg.height / somatoImg.width;
-    let somatoW = content.isRestricted ? 154 : 162;
+    let somatoW = 162;
     let somatoH = somatoW * somatoAspect;
     const maxChartH = pageHeight - topMargin - bottomMargin - 14;
     if (somatoH > maxChartH) {
@@ -2306,7 +2335,7 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
           widthDxa: colDxa[idx]
         }))
       }), ...rows.map((row, rIdx) => new TableRow({
-        cantSplit: true,
+        cantSplit: !row.some(cellText => cellText.length > 350),
         children: row.map((cellText, cIdx) => makeCell(cellText, {
           bold: opts?.firstColBold && cIdx === 0,
           fill: opts?.zebra && rIdx % 2 === 1 ? "F8FAFC" : void 0,
@@ -2319,7 +2348,7 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
       }))]
     });
   };
-  const spacer = (twips = 80, keepWithNext = false) => new Paragraph({
+  const spacer = (twips = 60, keepWithNext = false) => new Paragraph({
     keepNext: keepWithNext,
     spacing: {
       before: twips,
@@ -2372,8 +2401,8 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
           fill: "0F172A"
         },
         margins: {
-          top: content.isRestricted ? 105 : 140,
-          bottom: content.isRestricted ? 105 : 140,
+          top: 140,
+          bottom: 140,
           left: 160,
           right: 160
         },
@@ -2399,9 +2428,9 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
       })]
     })]
   });
-  const infoColDxa = pctToDxa([23, 27, 23, 27], PAGE_CONTENT_DXA);
-  const infoMarginV = content.isRestricted ? 26 : 44;
-  const infoSize = content.isRestricted ? 16 : 17;
+  const infoColDxa = pctToDxa([23.33, 26.67, 23.33, 26.67], PAGE_CONTENT_DXA);
+  const infoMarginV = 44;
+  const infoSize = 17;
   const athleteInfoTable = new Table({
     width: {
       size: PAGE_CONTENT_DXA,
@@ -2561,14 +2590,14 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
       })]
     })]
   });
-  const silLeftColDxa = Math.round(PAGE_CONTENT_DXA * 0.42);
+  const silLeftColDxa = Math.round(PAGE_CONTENT_DXA * (74 / 180));
   const silRightColDxa = PAGE_CONTENT_DXA - silLeftColDxa;
-  const silTableWidthDxa = silRightColDxa - 160;
-  const silDocW = 240;
+  const silTableWidthDxa = silRightColDxa - 283;
+  const silDocW = 280;
   const silDocH = silhouetteImg ? Math.round(silhouetteImg.height / silhouetteImg.width * silDocW) : 0;
   const dimensionsSubTable = content.hasSilhouette ? buildStyledTable(["Puntos", "Nombre de la Medida", "Medida"], content.silhouetteDimensionsRows, {
     headFill: "0369A1",
-    colWidthsPct: [22, 58, 20],
+    colWidthsPct: [22.77, 58.42, 18.81],
     colAligns: [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.RIGHT],
     firstColBold: true,
     zebra: true,
@@ -2639,107 +2668,69 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
       })]
     })]
   }) : null;
-  const monthlyMarginV = content.isRestricted ? 16 : 44;
-  const monthlyFontSize = content.isRestricted ? 14 : 15;
-  const monthlyColDxa = pctToDxa([37, 10.5, 10.5, 10.5, 10.5, 10.5, 10.5], PAGE_CONTENT_DXA);
-  const monthlyTable = content.hasMonthly ? new Table({
-    width: {
-      size: PAGE_CONTENT_DXA,
-      type: WidthType.DXA
-    },
-    layout: TableLayoutType.FIXED,
-    columnWidths: monthlyColDxa,
-    borders: tableBorders,
-    rows: [new TableRow({
-      tableHeader: true,
-      cantSplit: true,
-      children: [makeCell("Medida Antropométrica", {
-        bold: true,
-        fill: "0F766E",
-        color: "FFFFFF",
-        widthDxa: monthlyColDxa[0],
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      }), makeCell("Mes 1", {
-        bold: true,
-        fill: "0F766E",
-        color: "FFFFFF",
-        align: AlignmentType.CENTER,
-        widthDxa: monthlyColDxa[1],
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      }), makeCell("Mes 2", {
-        bold: true,
-        fill: "0F766E",
-        color: "FFFFFF",
-        align: AlignmentType.CENTER,
-        widthDxa: monthlyColDxa[2],
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      }), makeCell("Mes 3", {
-        bold: true,
-        fill: "0F766E",
-        color: "FFFFFF",
-        align: AlignmentType.CENTER,
-        widthDxa: monthlyColDxa[3],
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      }), makeCell("Mes 4", {
-        bold: true,
-        fill: "0F766E",
-        color: "FFFFFF",
-        align: AlignmentType.CENTER,
-        widthDxa: monthlyColDxa[4],
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      }), makeCell("Mes 5", {
-        bold: true,
-        fill: "0F766E",
-        color: "FFFFFF",
-        align: AlignmentType.CENTER,
-        widthDxa: monthlyColDxa[5],
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      }), makeCell("Mes 6", {
-        bold: true,
-        fill: "0F766E",
-        color: "FFFFFF",
-        align: AlignmentType.CENTER,
-        widthDxa: monthlyColDxa[6],
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      })]
-    }), ...content.monthlyTableRows.map(row => row.isGroupHeader ? new TableRow({
-      cantSplit: true,
-      children: [makeCell(row.cells[0], {
-        bold: true,
-        fill: "E2E8F0",
-        color: "0F172A",
-        colSpan: 7,
-        widthDxa: PAGE_CONTENT_DXA,
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      })]
-    }) : new TableRow({
-      cantSplit: true,
-      children: row.cells.map((cellText, idx) => makeCell(cellText, {
-        bold: idx === 0,
-        align: idx === 0 ? AlignmentType.LEFT : AlignmentType.CENTER,
-        widthDxa: monthlyColDxa[idx],
-        size: monthlyFontSize,
-        marginTop: monthlyMarginV,
-        marginBottom: monthlyMarginV
-      }))
-    }))]
-  }) : null;
+  const monthlyMarginV = 34;
+  const docxMonthChunks = buildMonthlyMonthChunks(content.totalMonthSlots);
+  const monthlyTables = content.hasMonthly ? docxMonthChunks.map(chunk => {
+    const colCount = chunk.endIdx - chunk.startIdx;
+    const labelPct = colCount <= 6 ? 36.67 : colCount === 7 ? 33.89 : colCount === 8 ? 31.11 : 27.5;
+    const monthPct = Number(((100 - labelPct) / colCount).toFixed(2));
+    const chunkColDxa = pctToDxa([labelPct, ...Array(colCount).fill(monthPct)], PAGE_CONTENT_DXA);
+    const chunkFontSize = colCount <= 6 ? 15 : colCount === 7 ? 14 : colCount === 8 ? 13 : 12;
+    const chunkHeaders = content.monthlyMonthHeaders.slice(chunk.startIdx, chunk.endIdx);
+    return new Table({
+      width: {
+        size: PAGE_CONTENT_DXA,
+        type: WidthType.DXA
+      },
+      layout: TableLayoutType.FIXED,
+      columnWidths: chunkColDxa,
+      borders: tableBorders,
+      rows: [new TableRow({
+        tableHeader: true,
+        cantSplit: true,
+        children: [makeCell("Medida Antropétrica", {
+          bold: true,
+          fill: "0F766E",
+          color: "FFFFFF",
+          widthDxa: chunkColDxa[0],
+          size: chunkFontSize,
+          marginTop: monthlyMarginV,
+          marginBottom: monthlyMarginV
+        }), ...chunkHeaders.map((monthTitle, mIdx) => makeCell(monthTitle, {
+          bold: true,
+          fill: "0F766E",
+          color: "FFFFFF",
+          align: AlignmentType.CENTER,
+          widthDxa: chunkColDxa[mIdx + 1],
+          size: chunkFontSize,
+          marginTop: monthlyMarginV,
+          marginBottom: monthlyMarginV
+        }))]
+      }), ...content.monthlyTableRows.map(row => row.isGroupHeader ? new TableRow({
+        cantSplit: true,
+        children: [makeCell(row.cells[0], {
+          bold: true,
+          fill: "E2E8F0",
+          color: "0F172A",
+          colSpan: 1 + colCount,
+          widthDxa: PAGE_CONTENT_DXA,
+          size: chunkFontSize,
+          marginTop: monthlyMarginV,
+          marginBottom: monthlyMarginV
+        })]
+      }) : new TableRow({
+        cantSplit: true,
+        children: [row.cells[0], ...row.cells.slice(1 + chunk.startIdx, 1 + chunk.endIdx)].map((cellText, idx) => makeCell(cellText, {
+          bold: idx === 0,
+          align: idx === 0 ? AlignmentType.LEFT : AlignmentType.CENTER,
+          widthDxa: chunkColDxa[idx],
+          size: chunkFontSize,
+          marginTop: monthlyMarginV,
+          marginBottom: monthlyMarginV
+        }))
+      }))]
+    });
+  }) : [];
   const vpcTable = content.hasVpc ? buildStyledTable(["Indicador VPC", "Resultado"], content.vpcRows, {
     headFill: "0369A1",
     colWidthsPct: [31, 69],
@@ -2749,67 +2740,72 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
   }) : null;
   const comp4CTable = content.hasComp4C ? buildStyledTable(["Modelo 4 Componentes", "Masa (kg)", "% Corporal", "Fórmula / Método Aplicado"], content.comp4CRows, {
     headFill: "0369A1",
-    colWidthsPct: [24.5, 12.8, 12.8, 49.9],
+    colWidthsPct: [24.44, 12.78, 12.78, 50.0],
     colAligns: [AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.LEFT],
     firstColBold: true,
     zebra: true,
-    fontSize: content.isRestricted ? 15 : 16,
-    cellMarginV: content.isRestricted ? 22 : void 0
+    fontSize: 16,
+    cellMarginV: 42
   }) : null;
   const leeDetailTable = content.leeDetailRows.length > 0 ? buildStyledTable(["Detalle Fórmula de Lee (2000) Activada", "Resultado"], content.leeDetailRows, {
     headFill: "0284C7",
-    colWidthsPct: [37, 63],
+    colWidthsPct: [36.67, 63.33],
     firstColBold: true,
     zebra: true,
-    fontSize: 15
+    fontSize: 15,
+    cellMarginV: 40
   }) : null;
   const comp5CTable = content.hasComp5C ? buildStyledTable(["Modelo 5 Componentes", "Masa (kg)", "%", "Score Z"], content.comp5CRows, {
     headFill: "0F766E",
-    colWidthsPct: [34, 18, 14, 34],
+    colWidthsPct: [32.22, 17.78, 13.33, 36.67],
     colAligns: [AlignmentType.LEFT, AlignmentType.RIGHT, AlignmentType.RIGHT, AlignmentType.CENTER],
     firstColBold: true,
     zebra: true,
-    fontSize: 16
+    fontSize: 16,
+    cellMarginV: 42
   }) : null;
   const comp5CIndTable = content.hasComp5C ? buildStyledTable(["Resultados Complementarios 5C e IMO", "Resultado"], content.comp5CIndicatorsRows, {
     headFill: "0369A1",
     colWidthsPct: [40, 60],
     firstColBold: true,
     zebra: true,
-    fontSize: 16
+    fontSize: 16,
+    cellMarginV: 40
   }) : null;
   const propTable = content.hasProportionalities && content.proportionalityRows.length > 0 ? buildStyledTable(["Índice / Medida", "Resultado", "Clasificación", "Deportes Recomendados"], content.proportionalityRows, {
     headFill: "0F766E",
-    colWidthsPct: [22, 12, 19, 47],
+    colWidthsPct: [22.22, 12.22, 18.89, 46.67],
     colAligns: [AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT],
     firstColBold: true,
     zebra: true,
-    fontSize: 15
+    fontSize: 15.5,
+    cellMarginV: 42
   }) : null;
   const top10RankingTable = content.hasTop10Ranking && content.top10SportRankingRows.length > 0 ? buildStyledTable(["Puesto", "Deporte", "Proporcionalidad", "Somatotipo"], content.top10SportRankingRows, {
     headFill: "4338CA",
-    colWidthsPct: [12, 32, 34, 22],
+    colWidthsPct: [12.22, 31.11, 34.44, 22.22],
     colAligns: [AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT, AlignmentType.LEFT],
     firstColBold: true,
     zebra: true,
-    fontSize: 15.5
+    fontSize: 16,
+    cellMarginV: 42
   }) : null;
   const somatoSummaryTable = content.hasSomatotype ? buildStyledTable(["Parámetro Somatotípico", "Valor"], content.somatotypeSummaryRows, {
     headFill: "0369A1",
-    colWidthsPct: [36, 64],
+    colWidthsPct: [36.11, 63.89],
     firstColBold: true,
     zebra: true,
-    fontSize: content.isRestricted ? 16 : 17,
-    cellMarginV: content.isRestricted ? 30 : void 0
+    fontSize: 17,
+    cellMarginV: 44
   }) : null;
   const somatoComponentTable = content.hasSomatotype && content.somatotypeComponentRows.length > 0 ? buildStyledTable(["Componente", "Valor", "Escala", "Descripción"], content.somatotypeComponentRows, {
     headFill: "0F766E",
-    colWidthsPct: [16, 10, 20, 54],
+    colWidthsPct: [15.56, 8.89, 20.0, 55.55],
     colAligns: [AlignmentType.LEFT, AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.LEFT],
     firstColBold: true,
     zebra: true,
     fontSize: 16,
-    cellMarginV: content.isRestricted ? 28 : void 0
+    cellMarginV: 40
   }) : null;
   const descriptionBox = content.hasSomatotype ? new Table({
     width: {
@@ -2820,6 +2816,7 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     columnWidths: [PAGE_CONTENT_DXA],
     borders: tableBorders,
     rows: [new TableRow({
+      cantSplit: true,
       children: [new TableCell({
         width: {
           size: PAGE_CONTENT_DXA,
@@ -2830,8 +2827,8 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
           fill: "F8FAFC"
         },
         margins: {
-          top: content.isRestricted ? 65 : 90,
-          bottom: content.isRestricted ? 65 : 90,
+          top: 90,
+          bottom: 90,
           left: 120,
           right: 120
         },
@@ -2840,7 +2837,7 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
             text: "Descripción del individuo/atleta:",
             bold: true,
             color: "0F172A",
-            size: content.isRestricted ? 16 : 17,
+            size: 17,
             font: "Calibri"
           })]
         }), new Paragraph({
@@ -2863,54 +2860,49 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     firstColBold: true,
     zebra: true,
     fontSize: 16,
-    cellMarginV: content.isRestricted ? 28 : void 0
+    cellMarginV: 42
   }) : null;
-  const somatoDocW = content.isRestricted ? 480 : 480;
-  const somatoDocH = somatoImg ? Math.round(somatoImg.height / somatoImg.width * somatoDocW) : 0;
-  const pageBreakParagraph = () => new Paragraph({
-    pageBreakBefore: true,
-    spacing: {
-      before: 0,
-      after: 0,
-      line: 20,
-      lineRule: LineRuleType.EXACT
-    },
-    children: [new TextRun({
-      text: "",
-      size: 2
-    })]
-  });
-  const children: (Table | Paragraph)[] = [mainTitleBanner, spacer(content.isRestricted ? 45 : 70), athleteInfoTable];
+  let somatoDocW = 612;
+  let somatoDocH = somatoImg ? Math.round(somatoImg.height / somatoImg.width * somatoDocW) : 0;
+  if (somatoDocH > 920 && somatoImg) {
+    somatoDocH = 920;
+    somatoDocW = Math.round(somatoDocH * (somatoImg.width / somatoImg.height));
+  }
+  const children: (Table | Paragraph)[] = [mainTitleBanner, spacer(65), athleteInfoTable];
+  let docxSec = 0;
+  const nextDocxSec = () => ++docxSec;
   if (content.hasSilhouette && silhouetteSideBySideTable) {
-    children.push(spacer(100), makeSectionHeader("1. SILUETA ANTROPOMÉTRICA 2D: MEDIDAS, PUNTOS Y NOMBRES"), spacer(60, true), silhouetteSideBySideTable);
+    children.push(spacer(90), makeSectionHeader(`${nextDocxSec()}. SILUETA ANTROPOMÉTRICA 2D: MEDIDAS, PUNTOS Y NOMBRES`), spacer(45, true), silhouetteSideBySideTable);
   }
   if (vpcTable) {
-    children.push(spacer(100), makeSectionHeader("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)"), spacer(50, true), vpcTable);
+    children.push(spacer(90), makeSectionHeader(`${nextDocxSec()}. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)`), spacer(45, true), vpcTable);
   } else if (content.vpcOutOfRangeNote) {
     children.push(
-      spacer(100),
-      makeSectionHeader("2. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)"),
+      spacer(90),
+      makeSectionHeader(`${nextDocxSec()}. VELOCIDAD PICO DE CRECIMIENTO (VPC / PHV)`),
       spacer(40, true),
       new Paragraph({
-        spacing: { before: 40, after: 40 },
+        spacing: { before: 20, after: 20 },
         children: [new TextRun({
           text: content.vpcOutOfRangeNote,
           bold: true,
-          size: 18,
+          size: 17,
           color: "475569",
           font: "Calibri"
         })]
       })
     );
   }
-  if (monthlyTable) {
-    if (content.hasSilhouette && !vpcTable && !content.vpcOutOfRangeNote) children.push(pageBreakParagraph());
-    else children.push(spacer(content.isRestricted ? 60 : 100));
-    children.push(makeSectionHeader(vpcTable || content.vpcOutOfRangeNote ? "3. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS" : "2. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS"), spacer(content.isRestricted ? 35 : 45, true), monthlyTable);
+  if (monthlyTables.length > 0) {
+    children.push(spacer(85), makeSectionHeader(`${nextDocxSec()}. CUADRO DE SEGUIMIENTO MENSUAL DE MEDIDAS ANTROPOMÉTRICAS`), spacer(45, true));
+    monthlyTables.forEach((tbl, tIdx) => {
+      if (tIdx > 0) children.push(spacer(65));
+      children.push(tbl);
+    });
   }
   if (comp4CTable || comp5CTable) {
-    const compTitle = comp5CTable ? "4. COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "4. COMPOSICIÓN CORPORAL (4 COMPONENTES)";
-    children.push(spacer(content.isRestricted ? 60 : 120), makeSectionHeader(compTitle), spacer(content.isRestricted ? 35 : 45, true));
+    const compTitle = `${nextDocxSec()}. ${comp5CTable ? "COMPOSICIÓN CORPORAL: 4 COMPONENTES Y 5 COMPONENTES" : "COMPOSICIÓN CORPORAL (4 COMPONENTES)"}`;
+    children.push(spacer(90), makeSectionHeader(compTitle), spacer(45, true));
     const makeDocxNote = (text: string, isWarning: boolean) => new Paragraph({
       spacing: { before: 40, after: 30 },
       children: [new TextRun({
@@ -2926,30 +2918,24 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
       children.push(comp4CTable);
       if (content.comp4CMissingNote) children.push(makeDocxNote(content.comp4CMissingNote, true));
       if (content.comp4CWarning) children.push(makeDocxNote(content.comp4CWarning, true));
-      children.push(makeDocxNote(content.rochaKerrNote, false));
     }
-    if (leeDetailTable) children.push(spacer(80), leeDetailTable);
+    if (leeDetailTable) children.push(spacer(70), leeDetailTable);
     if (comp5CTable && comp5CIndTable) {
-      children.push(spacer(comp4CTable ? 90 : 0), comp5CTable, spacer(80), comp5CIndTable);
+      children.push(spacer(comp4CTable ? 75 : 0), comp5CTable, spacer(70), comp5CIndTable);
       if (content.comp5CMissingNote) children.push(makeDocxNote(content.comp5CMissingNote, true));
       if (content.comp5CSittingEstNote) children.push(makeDocxNote(content.comp5CSittingEstNote, true));
       if (content.comp5CWarning) children.push(makeDocxNote(content.comp5CWarning, true));
       if (content.comp5COutOfRangeNote) children.push(makeDocxNote(content.comp5COutOfRangeNote, true));
-      if (!comp4CTable) children.push(makeDocxNote(content.rochaKerrNote, false));
     }
   }
   if (propTable) {
-    if (content.hasComp5C) {
-      children.push(pageBreakParagraph());
-    } else {
-      children.push(spacer(120));
-    }
-    children.push(makeSectionHeader("5. PROPORCIONALIDADES (RESULTADOS Y DEPORTES RECOMENDADOS)"), spacer(50, true), propTable);
+    children.push(spacer(90), makeSectionHeader(`${nextDocxSec()}. PROPORCIONALIDADES (RESULTADOS Y DEPORTES RECOMENDADOS)`), spacer(45, true), propTable);
     if (top10RankingTable) {
       children.push(
-        spacer(90),
+        spacer(85),
         new Paragraph({
-          spacing: { before: 40, after: 30 },
+          keepNext: true,
+          spacing: { before: 20, after: 30 },
           children: [
             new TextRun({
               text: "Top 10 — Ranking de Deportes Compatibles (100% Índices de Proporcionalidad)",
@@ -2961,7 +2947,8 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
           ],
         }),
         new Paragraph({
-          spacing: { before: 0, after: 55 },
+          keepNext: true,
+          spacing: { before: 0, after: 50 },
           children: [
             new TextRun({
               text: "Cómo se evaluó: ",
@@ -2983,18 +2970,13 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
     }
   }
   if (content.hasSomatotype && somatoSummaryTable && descriptionBox && somatoImg) {
-    if (content.isRestricted && (monthlyTable || comp4CTable)) {
-      children.push(pageBreakParagraph());
-    } else {
-      children.push(spacer(120));
-    }
-    children.push(makeSectionHeader(content.isRestricted ? "6. SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA" : "6. SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA 2D"), spacer(content.isRestricted ? 40 : 50, true), somatoSummaryTable);
-    if (somatoComponentTable) children.push(spacer(content.isRestricted ? 60 : 80), somatoComponentTable);
-    children.push(spacer(content.isRestricted ? 60 : 80), descriptionBox);
+    children.push(spacer(90), makeSectionHeader(`${nextDocxSec()}. ${content.isRestricted ? "SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA" : "SOMATOTIPO HEATH-CARTER, CLASIFICACIÓN Y SOMATOCARTA 2D"}`), spacer(45, true), somatoSummaryTable);
+    if (somatoComponentTable) children.push(spacer(70), somatoComponentTable);
+    children.push(spacer(70), descriptionBox);
     if (sportCompareTable) {
-      children.push(spacer(content.isRestricted ? 60 : 80), sportCompareTable);
+      children.push(spacer(70), sportCompareTable);
     }
-    children.push(spacer(content.isRestricted ? 65 : 90), new Paragraph({
+    children.push(spacer(80), new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: {
         before: 0,
@@ -3022,8 +3004,8 @@ export async function exportAnthropometryDocx(data: ReportPayload): Promise<void
             height: 16838
           },
           margin: {
-            top: content.isRestricted ? 620 : 850,
-            bottom: content.isRestricted ? 650 : 850,
+            top: 850,
+            bottom: 850,
             left: 850,
             right: 850,
             header: 340,

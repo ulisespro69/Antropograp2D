@@ -165,41 +165,16 @@ export interface MeasurementsPanelProps {
 export const formatSportSentenceCase = (name: string): string => {
   const lower = name.trim().toLowerCase();
   if (!lower) return "";
-  return lower.charAt(0).toUpperCase() + lower.slice(1);
+  return (lower.charAt(0).toUpperCase() + lower.slice(1))
+    .replace(/flagfootball/gi, "FlagFootball")
+    .replace(/\bifaf\b/gi, "IFAF")
+    .replace(/\blfa\b/gi, "LFA");
 };
 export const normalizeAndSortSports = (sports: string[]): string[] => sports.map(formatSportSentenceCase).sort((a, b) => a.localeCompare(b, "es", {
   sensitivity: "base"
 }));
-export const CORMIC_CATEGORIES = [{
-  id: "braquicormico",
-  name: "Braquicórmicos",
-  reference: "Tronco corto",
-  menRange: "Hasta 51",
-  womenRange: "Hasta 52",
-  isMatch: (ic: number, isFemale: boolean) => isFemale ? ic <= 52 : ic <= 51,
-  sports: ["Natación", "Clavados", "Salto (altura y triple salto)", "Remo", "Ciclismo", "Básquetbol", "Voleibol", "Canotaje-Slalom", "Corredor (maratón)", "Gimnasia Pre-púberes (Mujeres)", "Remo/Parejas (mujeres)", "Básquetbol Centro-Delantero (Mujeres)", "Cestoball (Mujeres)", "Voleibol (mujeres)", "Ballet", "Beisbol (lanzadores, Jardineros)", "Taekwondo"]
-}, {
-  id: "metrocormico",
-  name: "Metrocórmicos",
-  reference: "Tronco medio",
-  menRange: "51.1 - 53",
-  womenRange: "52.1 - 54",
-  isMatch: (ic: number, isFemale: boolean) => isFemale ? ic > 52 && ic <= 54 : ic > 51 && ic <= 53,
-  sports: ["Corredor (Distancia Media)", "Lanzadores", "Rugby (Delantero)", "Futbol Americano (Liniero)", "Boxeo", "Hockey", "Natación (MD, LD, LC, Velocidad)", "kayak", "Esgrima", "Velero", "Waterpolo", "Ciclismo", "Decatlón", "Remo", "Bádminton", "Lacrosse", "Fútbol australiano", "Futbol Clavados", "Pentatlón (mujeres)", "Nado Sincronizado", "Canotaje –Slalom", "Hockey sobre césped", "Gimnasia post-púberes", "Sóftbol", "Remo P/L", "Básquetbol -Defensa", "Ballet", "Beisbol (lanzadores, Jardinero)"]
-}, {
-  id: "macrocormico",
-  name: "Macrocórmicos",
-  reference: "Tronco largo",
-  menRange: "53.1 - más",
-  womenRange: "54.1 - más",
-  isMatch: (ic: number, isFemale: boolean) => isFemale ? ic > 54 : ic > 53,
-  sports: ["Halterofilia", "Gimnasia", "Netball", "Voleibol", "Lucha", "Judo", "Buceo", "Lanzamiento martillo", "bala lanzamiento de jabalina", "Natación", "Waterpolo"]
-}].map(cat => ({
-  ...cat,
-  sports: normalizeAndSortSports(cat.sports)
-}));
 export const getStatureSportSex = (sport: StatureSportItem): 'M' | 'F' | 'both' => {
-  return sport.sex ?? "M";
+  return sport.sex ?? "both";
 };
 export const isStatureSportApplicableForSex = (sport: StatureSportItem, isFemale: boolean): boolean => {
   const target = getStatureSportSex(sport);
@@ -211,6 +186,245 @@ export const normalizeAndSortSportItems = (sports: StatureSportItem[]): StatureS
   name: formatSportSentenceCase(s.name)
 })).sort((a, b) => a.name.localeCompare(b.name, "es", {
   sensitivity: "base"
+}));
+export const CORMIC_CATEGORIES: {
+  id: string;
+  name: string;
+  reference: string;
+  menRange: string;
+  womenRange: string;
+  isMatch: (ic: number, isFemale: boolean) => boolean;
+  sports: StatureSportItem[];
+}[] = ([{
+  id: "braquicormico",
+  name: "Braquicórmicos",
+  reference: "Tronco corto",
+  menRange: "Hasta 51",
+  womenRange: "Hasta 52",
+  isMatch: (ic: number, isFemale: boolean) => isFemale ? ic <= 52 : ic <= 51,
+  sports: [{
+    name: "Natación",
+    sex: "both"
+  }, {
+    name: "Clavados",
+    sex: "both"
+  }, {
+    name: "Salto (altura y triple salto)",
+    sex: "both"
+  }, {
+    name: "Remo",
+    sex: "both"
+  }, {
+    name: "Ciclismo",
+    sex: "both"
+  }, {
+    name: "Básquetbol",
+    sex: "both"
+  }, {
+    name: "Voleibol",
+    sex: "both"
+  }, {
+    name: "Canotaje-Slalom",
+    sex: "both"
+  }, {
+    name: "Corredor (maratón)",
+    sex: "both"
+  }, {
+    name: "Gimnasia Pre-púberes (Mujeres)",
+    sex: "F"
+  }, {
+    name: "Remo/Parejas (mujeres)",
+    sex: "F"
+  }, {
+    name: "Básquetbol Centro-Delantero (Mujeres)",
+    sex: "F"
+  }, {
+    name: "Cestoball (Mujeres)",
+    sex: "F"
+  }, {
+    name: "Voleibol (mujeres)",
+    sex: "F"
+  }, {
+    name: "Ballet",
+    sex: "both"
+  }, {
+    name: "Beisbol (lanzadores, Jardineros)",
+    sex: "M"
+  }, {
+    name: "Taekwondo",
+    sex: "both"
+  }]
+}, {
+  id: "metrocormico",
+  name: "Metrocórmicos",
+  reference: "Tronco medio",
+  menRange: "51.1 - 53",
+  womenRange: "52.1 - 54",
+  isMatch: (ic: number, isFemale: boolean) => isFemale ? ic > 52 && ic <= 54 : ic > 51 && ic <= 53,
+  sports: [{
+    name: "Corredor (Distancia Media)",
+    sex: "both"
+  }, {
+    name: "FlagFootball (IFAF)",
+    sex: "both"
+  }, {
+    name: "Fútbol Americano (LFA): Apoyadores",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Backs defensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Corredores",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Linieros defensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Mariscales de campo",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Receptores abiertos",
+    sex: "M"
+  }, {
+    name: "Lanzadores",
+    sex: "both"
+  }, {
+    name: "Rugby (Delantero)",
+    sex: "both"
+  }, {
+    name: "Futbol Americano (Liniero)",
+    sex: "M"
+  }, {
+    name: "Boxeo",
+    sex: "both"
+  }, {
+    name: "Hockey",
+    sex: "both"
+  }, {
+    name: "Natación (MD, LD, LC, Velocidad)",
+    sex: "both"
+  }, {
+    name: "Kayak",
+    sex: "both"
+  }, {
+    name: "Esgrima",
+    sex: "both"
+  }, {
+    name: "Velero",
+    sex: "both"
+  }, {
+    name: "Waterpolo",
+    sex: "both"
+  }, {
+    name: "Ciclismo",
+    sex: "both"
+  }, {
+    name: "Decatlón",
+    sex: "M"
+  }, {
+    name: "Remo",
+    sex: "both"
+  }, {
+    name: "Bádminton",
+    sex: "both"
+  }, {
+    name: "Lacrosse",
+    sex: "both"
+  }, {
+    name: "Fútbol australiano",
+    sex: "M"
+  }, {
+    name: "Fútbol",
+    sex: "both"
+  }, {
+    name: "Clavados",
+    sex: "both"
+  }, {
+    name: "Pentatlón (mujeres)",
+    sex: "F"
+  }, {
+    name: "Nado Sincronizado",
+    sex: "F"
+  }, {
+    name: "Canotaje – Slalom",
+    sex: "both"
+  }, {
+    name: "Hockey sobre césped",
+    sex: "both"
+  }, {
+    name: "Gimnasia post-púberes",
+    sex: "both"
+  }, {
+    name: "Sóftbol",
+    sex: "F"
+  }, {
+    name: "Remo P/L",
+    sex: "both"
+  }, {
+    name: "Básquetbol - Defensa",
+    sex: "both"
+  }, {
+    name: "Ballet",
+    sex: "both"
+  }, {
+    name: "Beisbol (lanzadores, Jardinero)",
+    sex: "M"
+  }]
+}, {
+  id: "macrocormico",
+  name: "Macrocórmicos",
+  reference: "Tronco largo",
+  menRange: "53.1 - más",
+  womenRange: "54.1 - más",
+  isMatch: (ic: number, isFemale: boolean) => isFemale ? ic > 54 : ic > 53,
+  sports: [{
+    name: "Halterofilia",
+    sex: "both"
+  }, {
+    name: "Gimnasia",
+    sex: "both"
+  }, {
+    name: "Netball",
+    sex: "F"
+  }, {
+    name: "Voleibol",
+    sex: "both"
+  }, {
+    name: "Lucha",
+    sex: "both"
+  }, {
+    name: "Judo",
+    sex: "both"
+  }, {
+    name: "Buceo",
+    sex: "both"
+  }, {
+    name: "Lanzamiento martillo",
+    sex: "both"
+  }, {
+    name: "Bala lanzamiento de jabalina",
+    sex: "both"
+  }, {
+    name: "Natación",
+    sex: "both"
+  }, {
+    name: "Waterpolo",
+    sex: "both"
+  }]
+}] as {
+  id: string;
+  name: string;
+  reference: string;
+  menRange: string;
+  womenRange: string;
+  isMatch: (ic: number, isFemale: boolean) => boolean;
+  sports: StatureSportItem[];
+}[]).map(cat => ({
+  ...cat,
+  sports: normalizeAndSortSportItems(cat.sports)
 }));
 export const MEXICO_STATURE_BY_CATEGORY = getMexicoStatureSportsByCategory();
 export const STATURE_CATEGORIES: {
@@ -245,7 +459,10 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "110m vallas",
-    sex: "both"
+    sex: "M"
+  }, {
+    name: "100m vallas",
+    sex: "F"
   }, {
     name: "Balonmano (Pivote/Portero)",
     sex: "both"
@@ -278,7 +495,7 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Kayak",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Tenis",
     sex: "both"
@@ -287,7 +504,7 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Ciclismo Contra-reloj / Velocidad",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Fútbol australiano",
     sex: "M"
@@ -312,6 +529,30 @@ export const STATURE_CATEGORIES: {
     name: "Atletismo Velocidad (100m, 200m, 400m planos), 400m vallas",
     sex: "both"
   }, {
+    name: "FlagFootball (IFAF)",
+    sex: "both"
+  }, {
+    name: "Fútbol Americano (LFA): Apoyadores",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Backs defensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Corredores",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Linieros defensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Mariscales de campo",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Receptores abiertos",
+    sex: "M"
+  }, {
     name: "Atletismo medio fondo (800m–1,500m)",
     sex: "both"
   }, {
@@ -334,7 +575,7 @@ export const STATURE_CATEGORIES: {
     sex: "F"
   }, {
     name: "Lucha",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Judo (Categorías -81 a -90 kg)",
     sex: "M"
@@ -355,10 +596,10 @@ export const STATURE_CATEGORIES: {
     sex: "M"
   }, {
     name: "Balonmano (extremos y centrales)",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Lacrosse",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Decatlón",
     sex: "M"
@@ -370,7 +611,7 @@ export const STATURE_CATEGORIES: {
     sex: "F"
   }, {
     name: "Baloncesto (Bases)",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Salto longitud y triple",
     sex: "both"
@@ -379,10 +620,10 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Pentatlón",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Biatlón",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Triatlón",
     sex: "both"
@@ -391,7 +632,7 @@ export const STATURE_CATEGORIES: {
     sex: "F"
   }, {
     name: "Tenis",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Sóftbol",
     sex: "F"
@@ -409,10 +650,7 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Patinaje de Velocidad sobre hielo",
-    sex: "M"
-  }, {
-    name: "Patinaje de Velocidad",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Bádminton",
     sex: "both"
@@ -427,13 +665,13 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "CrossFit / Fitness Competitivo",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Gimnasia Rítmica (Élite)",
     sex: "F"
   }, {
     name: "Rugby (tres cuartos, centros y medios)",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Artes marciales mixtas (MMA)",
     sex: "both"
@@ -442,13 +680,13 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Esquí alpino",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Esquí de fondo",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Snowboard",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Squash",
     sex: "both"
@@ -465,7 +703,10 @@ export const STATURE_CATEGORIES: {
   isMatch: (stature: number, isFemale: boolean) => isFemale ? stature < 160 : stature < 172,
   sports: [{
     name: "Gimnasia artística (suelo, anillas, barra fija, paralelas, caballo con arcos, salto)",
-    sex: "both"
+    sex: "M"
+  }, {
+    name: "Gimnasia artística (salto, barras asimétricas, viga de equilibrio, suelo)",
+    sex: "F"
   }, {
     name: "Gimnasia Trampolín",
     sex: "both"
@@ -489,13 +730,13 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Corredor de 10,000m planos",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Marcha atlética",
     sex: "both"
   }, {
     name: "Carreras de montaña (trail running)",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Corredor (maratón)",
     sex: "both"
@@ -504,10 +745,10 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Ballet",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Boxeo (Pesos ligeros)",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Judo (Ligeros)",
     sex: "both"
@@ -516,7 +757,7 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Lucha grecorromana (pesos ligeros)",
-    sex: "both"
+    sex: "M"
   }, {
     name: "Lucha libre (pesos ligeros)",
     sex: "both"
@@ -528,19 +769,19 @@ export const STATURE_CATEGORIES: {
     sex: "both"
   }, {
     name: "Golf",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Tiro deportivo",
-    sex: "M"
+    sex: "both"
   }, {
     name: "Vela (clases ligeras)",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Patinaje callejero (skateboarding)",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Tiro con arco",
-    sex: "F"
+    sex: "both"
   }]
 }] as {
   id: StatureCategoryId;
@@ -554,14 +795,67 @@ export const STATURE_CATEGORIES: {
   ...cat,
   sports: normalizeAndSortSportItems([...cat.sports, ...(MEXICO_STATURE_BY_CATEGORY[cat.id] || [])])
 }));
-export const LRES_CATEGORIES = [{
+export const LRES_CATEGORIES: {
+  id: string;
+  name: string;
+  reference: string;
+  menRange: string;
+  womenRange: string;
+  isMatch: (lres: number, isFemale: boolean) => boolean;
+  sports: StatureSportItem[];
+}[] = ([{
   id: "braquibraquial",
   name: "Braquibraquial",
   reference: "Extremidades Superiores Cortas",
   menRange: "≤ 44.9%",
   womenRange: "≤ 43.5%",
   isMatch: (lres: number, isFemale: boolean) => isFemale ? lres <= 43.5 : lres <= 44.9,
-  sports: ["Natación de corta y media Distancia", "Lucha", "Judo", "Gimnasia", "Halterofilia", "Clavados", "Corredor de larga distancia y maratón", "Cricket", "Remo P/P", "Bádminton", "Squash", "Canotaje – slalom", "Sóftbol", "Hockey", "Fútbol"]
+  sports: [{
+    name: "Natación de corta y media Distancia",
+    sex: "both"
+  }, {
+    name: "Lucha",
+    sex: "both"
+  }, {
+    name: "Judo",
+    sex: "both"
+  }, {
+    name: "Gimnasia",
+    sex: "both"
+  }, {
+    name: "Halterofilia",
+    sex: "both"
+  }, {
+    name: "Clavados",
+    sex: "both"
+  }, {
+    name: "Corredor de larga distancia y maratón",
+    sex: "both"
+  }, {
+    name: "Críquet",
+    sex: "M"
+  }, {
+    name: "Remo P/P",
+    sex: "both"
+  }, {
+    name: "Bádminton",
+    sex: "both"
+  }, {
+    name: "Squash",
+    sex: "both"
+  }, {
+    name: "Canotaje – slalom",
+    sex: "both"
+  }, {
+    name: "Sóftbol",
+    sex: "F"
+  }, {
+    name: "Hockey",
+    sex: "both"
+  }, {
+    name: "Fútbol",
+    sex: "both"
+  }]
 }, {
   id: "mesobraquial",
   name: "Mesobraquial",
@@ -569,7 +863,19 @@ export const LRES_CATEGORIES = [{
   menRange: "45.0% - 46.9%",
   womenRange: "43.6% - 44.0%",
   isMatch: (lres: number, isFemale: boolean) => isFemale ? lres > 43.5 && lres <= 44 : lres > 44.9 && lres <= 46.9,
-  sports: ["Natación de corta y media Distancia", "Cestobol", "Corredor larga distancia (en mujeres)"]
+  sports: [{
+    name: "Natación de corta y media Distancia",
+    sex: "both"
+  }, {
+    name: "FlagFootball (IFAF)",
+    sex: "M"
+  }, {
+    name: "Cestobol",
+    sex: "F"
+  }, {
+    name: "Corredor larga distancia (Mujeres)",
+    sex: "F"
+  }]
 }, {
   id: "macrobraquial",
   name: "Macrobraquial",
@@ -577,85 +883,414 @@ export const LRES_CATEGORIES = [{
   menRange: "≥ 47.0%",
   womenRange: "≥ 44.1%",
   isMatch: (lres: number, isFemale: boolean) => isFemale ? lres > 44 : lres > 46.9,
-  sports: ["Deportes de Raqueta (Tenis, Badminton, Squash, Raquetball, Beisbol, Criket)", "Natación (velocidad) 50-100m.", "Natación LD-MD (Mujer)", "Lanzadores (Disco y Jabalina)", "Rugby (Delantero)", "Futbol Americano (Liniero)", "Basquetbol (Centro-Defensa)", "Netball", "Voleibol", "Remo P/L", "Boxeo", "Waterpolo (Mujeres)", "Clavados (Mujer)", "Nado Sincronizado", "Pentatlón", "Ballet"]
-}].map(cat => ({
+  sports: [{
+    name: "Deportes de Raqueta (Tenis, Bádminton, Squash, Ráquetbol)",
+    sex: "both"
+  }, {
+    name: "FlagFootball (IFAF)",
+    sex: "F"
+  }, {
+    name: "Béisbol",
+    sex: "M"
+  }, {
+    name: "Críquet",
+    sex: "M"
+  }, {
+    name: "Natación (velocidad) 50-100m.",
+    sex: "both"
+  }, {
+    name: "Natación LD-MD (Mujer)",
+    sex: "F"
+  }, {
+    name: "Lanzadores (Disco y Jabalina)",
+    sex: "both"
+  }, {
+    name: "Rugby (Delantero)",
+    sex: "both"
+  }, {
+    name: "Futbol Americano (Liniero)",
+    sex: "M"
+  }, {
+    name: "Basquetbol (Centro-Defensa)",
+    sex: "both"
+  }, {
+    name: "Netball",
+    sex: "F"
+  }, {
+    name: "Voleibol",
+    sex: "both"
+  }, {
+    name: "Remo P/L",
+    sex: "both"
+  }, {
+    name: "Boxeo",
+    sex: "both"
+  }, {
+    name: "Waterpolo (Mujeres)",
+    sex: "F"
+  }, {
+    name: "Clavados (Mujer)",
+    sex: "F"
+  }, {
+    name: "Nado Sincronizado",
+    sex: "F"
+  }, {
+    name: "Pentatlón",
+    sex: "both"
+  }, {
+    name: "Ballet",
+    sex: "both"
+  }]
+}] as {
+  id: string;
+  name: string;
+  reference: string;
+  menRange: string;
+  womenRange: string;
+  isMatch: (lres: number, isFemale: boolean) => boolean;
+  sports: StatureSportItem[];
+}[]).map(cat => ({
   ...cat,
-  sports: normalizeAndSortSports(cat.sports)
+  sports: normalizeAndSortSportItems(cat.sports)
 }));
-export const BRACHIAL_CATEGORIES = [{
+export const BRACHIAL_CATEGORIES: {
+  id: string;
+  name: string;
+  reference: string;
+  range: string;
+  isMatch: (ib: number) => boolean;
+  sports: StatureSportItem[];
+}[] = ([{
   id: "braquipico",
   name: "Braquicérquico (Braquípico)",
   reference: "Antebrazo Corto",
   range: "≤ 77.9%",
   isMatch: (ib: number) => ib <= 77.9,
-  sports: ["Halterofilia", "Lucha"]
+  sports: [{
+    name: "Halterofilia",
+    sex: "both"
+  }, {
+    name: "FlagFootball (IFAF)",
+    sex: "both"
+  }, {
+    name: "Lucha",
+    sex: "both"
+  }]
 }, {
   id: "metropico",
   name: "Mesocérquico (Metrópico)",
   reference: "Antebrazo Intermedio",
   range: "78.0% – 82.9%",
   isMatch: (ib: number) => ib > 77.9 && ib <= 82.9,
-  sports: ["Natación de media y larga Distancia", "Beisbol"]
+  sports: [{
+    name: "Natación de media y larga Distancia",
+    sex: "both"
+  }, {
+    name: "Béisbol",
+    sex: "M"
+  }]
 }, {
   id: "macropico",
   name: "Macrocérquico (Macrópico)",
   reference: "Antebrazo Largo",
   range: "≥ 83.0%",
   isMatch: (ib: number) => ib > 82.9,
-  sports: ["Natación (Velocidad 50 y 100 m)", "Lanzadores", "Beisbol", "Waterpolo", "Remeros de Kayak", "Rugby (Delantero)", "Futbol Americano (Liniero)", "Basquetbol", "Netball", "Voleibol"]
-}].map(cat => ({
+  sports: [{
+    name: "Natación (Velocidad 50 y 100 m)",
+    sex: "both"
+  }, {
+    name: "Lanzadores",
+    sex: "both"
+  }, {
+    name: "Béisbol",
+    sex: "M"
+  }, {
+    name: "Waterpolo",
+    sex: "both"
+  }, {
+    name: "Remeros de Kayak",
+    sex: "both"
+  }, {
+    name: "Rugby (Delantero)",
+    sex: "both"
+  }, {
+    name: "Futbol Americano (Liniero)",
+    sex: "M"
+  }, {
+    name: "Basquetbol",
+    sex: "both"
+  }, {
+    name: "Netball",
+    sex: "F"
+  }, {
+    name: "Voleibol",
+    sex: "both"
+  }]
+}] as {
+  id: string;
+  name: string;
+  reference: string;
+  range: string;
+  isMatch: (ib: number) => boolean;
+  sports: StatureSportItem[];
+}[]).map(cat => ({
   ...cat,
-  sports: normalizeAndSortSports(cat.sports)
+  sports: normalizeAndSortSportItems(cat.sports)
 }));
-export const LREI_CATEGORIES = [{
+export const LREI_CATEGORIES: {
+  id: string;
+  name: string;
+  reference: string;
+  range: string;
+  isMatch: (lrei: number) => boolean;
+  sports: StatureSportItem[];
+}[] = ([{
   id: "braquiesquelico",
   name: "Braquiesquélico",
   reference: "Extremidades Inferiores Cortas",
   range: "≤ 54.9%",
   isMatch: (lrei: number) => lrei <= 54.9,
-  sports: ["Atletismo-Corredor (Velocidad)", "Atletismo-Corredor (Larga distancia y Maratones)", "Gimnasia", "Piloto", "Lucha", "Halterofilia", "Clavados", "Rugby (Extremo-jugador de campo)", "Futbol Australiano (Extremo-jugador de campo)", "Futbol Americano (Extremo-jugador de campo)", "Judo", "Beisbol"]
+  sports: [{
+    name: "Atletismo-Corredor (Velocidad)",
+    sex: "both"
+  }, {
+    name: "FlagFootball (IFAF)",
+    sex: "both"
+  }, {
+    name: "Atletismo-Corredor (Larga distancia y Maratones)",
+    sex: "both"
+  }, {
+    name: "Gimnasia",
+    sex: "both"
+  }, {
+    name: "Piloto",
+    sex: "M"
+  }, {
+    name: "Lucha",
+    sex: "both"
+  }, {
+    name: "Halterofilia",
+    sex: "both"
+  }, {
+    name: "Clavados",
+    sex: "both"
+  }, {
+    name: "Rugby (Extremo-jugador de campo)",
+    sex: "both"
+  }, {
+    name: "Futbol Australiano (Extremo-jugador de campo)",
+    sex: "M"
+  }, {
+    name: "Futbol Americano (Extremo-jugador de campo)",
+    sex: "M"
+  }, {
+    name: "Judo",
+    sex: "both"
+  }, {
+    name: "Béisbol",
+    sex: "M"
+  }]
 }, {
   id: "mesosquelico",
   name: "Mesosquélico",
   reference: "Extremidades Inferiores Intermedias",
   range: "55.0% - 56.9%",
   isMatch: (lrei: number) => lrei > 54.9 && lrei <= 56.9,
-  sports: ["Lanzamiento", "Natación", "Rugby (Delantero)", "Futbol Americano (Liniero)", "Beisbol"]
+  sports: [{
+    name: "Lanzamiento",
+    sex: "both"
+  }, {
+    name: "Natación",
+    sex: "both"
+  }, {
+    name: "Rugby (Delantero)",
+    sex: "both"
+  }, {
+    name: "Futbol Americano (Liniero)",
+    sex: "M"
+  }, {
+    name: "Béisbol",
+    sex: "M"
+  }]
 }, {
   id: "macrosquelico",
   name: "Macrosquélico",
   reference: "Extremidades Inferiores Largas",
   range: "≥ 57.0%",
   isMatch: (lrei: number) => lrei > 56.9,
-  sports: ["Corredor (Media distancia)", "Salto (altura y triple salto)", "Baloncesto", "Voleibol", "Netball", "Remo", "Ciclismo"]
-}].map(cat => ({
+  sports: [{
+    name: "Corredor (Media distancia)",
+    sex: "both"
+  }, {
+    name: "Salto (altura y triple salto)",
+    sex: "both"
+  }, {
+    name: "Baloncesto",
+    sex: "both"
+  }, {
+    name: "Voleibol",
+    sex: "both"
+  }, {
+    name: "Netball",
+    sex: "F"
+  }, {
+    name: "Remo",
+    sex: "both"
+  }, {
+    name: "Ciclismo",
+    sex: "both"
+  }]
+}] as {
+  id: string;
+  name: string;
+  reference: string;
+  range: string;
+  isMatch: (lrei: number) => boolean;
+  sports: StatureSportItem[];
+}[]).map(cat => ({
   ...cat,
-  sports: normalizeAndSortSports(cat.sports)
+  sports: normalizeAndSortSportItems(cat.sports)
 }));
-export const IRMI_CATEGORIES = [{
+export const IRMI_CATEGORIES: {
+  id: string;
+  name: string;
+  reference: string;
+  range: string;
+  isMatch: (irmi: number) => boolean;
+  sports: StatureSportItem[];
+}[] = ([{
   id: "braquisquelico",
   name: "Braquisquélico",
   reference: "Extremidades inferiores cortas",
   range: "≤ 84.9%",
   isMatch: (irmi: number) => irmi <= 84.9,
-  sports: ["Atletismo-Corredor (Velocidad)", "Atletismo-Corredor (Larga distancia y Maratones)", "Gimnasia", "Piloto", "Lucha", "Halterofilia", "Clavados", "Rugby (Extremo-jugador de campo)", "Futbol Australiano (Extremo-jugador de campo)", "Futbol Americano (Extremo-jugador de campo)", "Judo", "Beisbol"]
+  sports: [{
+    name: "Atletismo-Corredor (Velocidad)",
+    sex: "both"
+  }, {
+    name: "Atletismo-Corredor (Larga distancia y Maratones)",
+    sex: "both"
+  }, {
+    name: "Gimnasia",
+    sex: "both"
+  }, {
+    name: "Piloto",
+    sex: "M"
+  }, {
+    name: "Lucha",
+    sex: "both"
+  }, {
+    name: "Halterofilia",
+    sex: "both"
+  }, {
+    name: "Clavados",
+    sex: "both"
+  }, {
+    name: "Rugby (Extremo-jugador de campo)",
+    sex: "both"
+  }, {
+    name: "Futbol Australiano (Extremo-jugador de campo)",
+    sex: "M"
+  }, {
+    name: "Futbol Americano (Extremo-jugador de campo)",
+    sex: "M"
+  }, {
+    name: "Judo",
+    sex: "both"
+  }, {
+    name: "Béisbol",
+    sex: "M"
+  }]
 }, {
   id: "mesosquelico",
   name: "Mesosquélico",
   reference: "Extremidades inferiores medianas",
   range: "85.0% - 89.9%",
   isMatch: (irmi: number) => irmi > 84.9 && irmi <= 89.9,
-  sports: ["Lanzamiento", "Natación", "Rugby (Delantero)", "Futbol Americano (Liniero)", "Beisbol"]
+  sports: [{
+    name: "Lanzamiento",
+    sex: "both"
+  }, {
+    name: "FlagFootball (IFAF)",
+    sex: "F"
+  }, {
+    name: "Natación",
+    sex: "both"
+  }, {
+    name: "Rugby (Delantero)",
+    sex: "both"
+  }, {
+    name: "Futbol Americano (Liniero)",
+    sex: "M"
+  }, {
+    name: "Béisbol",
+    sex: "M"
+  }]
 }, {
   id: "macrosquelico",
   name: "Macrosquélico",
   reference: "Extremidades inferiores largas",
   range: "≥ 90.0%",
   isMatch: (irmi: number) => irmi > 89.9,
-  sports: ["Atletismo-Corredor (Media distancia)", "Salto (altura y triple salto)", "Baloncesto", "Voleibol", "Netball", "Remo", "Ciclismo", "Taekwondo"]
-}].map(cat => ({
+  sports: [{
+    name: "Atletismo-Corredor (Media distancia)",
+    sex: "both"
+  }, {
+    name: "FlagFootball (IFAF)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Apoyadores",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Backs defensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Corredores",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Linieros defensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Mariscales de campo",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Receptores abiertos",
+    sex: "M"
+  }, {
+    name: "Salto (altura y triple salto)",
+    sex: "both"
+  }, {
+    name: "Baloncesto",
+    sex: "both"
+  }, {
+    name: "Voleibol",
+    sex: "both"
+  }, {
+    name: "Netball",
+    sex: "F"
+  }, {
+    name: "Remo",
+    sex: "both"
+  }, {
+    name: "Ciclismo",
+    sex: "both"
+  }, {
+    name: "Taekwondo",
+    sex: "both"
+  }]
+}] as {
+  id: string;
+  name: string;
+  reference: string;
+  range: string;
+  isMatch: (irmi: number) => boolean;
+  sports: StatureSportItem[];
+}[]).map(cat => ({
   ...cat,
-  sports: normalizeAndSortSports(cat.sports)
+  sports: normalizeAndSortSportItems(cat.sports)
 }));
 export const CRURAL_CATEGORIES = [{
   id: "bajo",
@@ -665,70 +1300,92 @@ export const CRURAL_CATEGORIES = [{
   womenRange: "< 79",
   isMatch: (ic: number, isFemale: boolean) => isFemale ? ic < 79 : ic < 81,
   sports: [{
-    name: "Atletismo-Corredor (Larga distancia y Maratón)"
+    name: "Atletismo-Corredor (Larga distancia y Maratón)",
+    sex: "both"
   }, {
-    name: "Halterofilia"
+    name: "Halterofilia",
+    sex: "both"
   }, {
-    name: "Powerlifting"
+    name: "Powerlifting",
+    sex: "both"
   }, {
-    name: "Strongman"
+    name: "Strongman",
+    sex: "M"
   }, {
-    name: "CrossFit"
+    name: "CrossFit",
+    sex: "both"
   }, {
-    name: "Lanzamientos en atletismo (Lanzamiento de peso/bala, disco y martillo)"
+    name: "Lanzamientos en atletismo (Lanzamiento de peso/bala, disco y martillo)",
+    sex: "both"
   }, {
-    name: "Lucha libre olímpica"
+    name: "Lucha libre olímpica",
+    sex: "both"
   }, {
-    name: "Lucha grecorromana"
+    name: "Lucha grecorromana",
+    sex: "M"
   }, {
-    name: "Judo"
+    name: "Judo",
+    sex: "both"
   }, {
-    name: "Jiu-Jitsu brasileño (BJJ)"
+    name: "Jiu-Jitsu brasileño (BJJ)",
+    sex: "both"
   }, {
-    name: "Sumo"
+    name: "Sumo",
+    sex: "M"
   }, {
-    name: "Sambo"
+    name: "Sambo",
+    sex: "both"
   }, {
-    name: "Ciclismo de pista"
+    name: "Ciclismo de pista",
+    sex: "both"
   }, {
-    name: "Ciclismo de montaña (Downhill o descenso)"
+    name: "Ciclismo de montaña (Downhill o descenso)",
+    sex: "both"
   }, {
-    name: "Gimnasia artística (anillas, suelo, salto)"
+    name: "Gimnasia artística (anillas, suelo, salto)",
+    sex: "M"
   }, {
-    name: "Clavados"
+    name: "Gimnasia artística (barras asimétricas, viga, suelo, salto)",
+    sex: "F"
   }, {
-    name: "Esquí alpino"
+    name: "Clavados",
+    sex: "both"
+  }, {
+    name: "Esquí alpino",
+    sex: "both"
   }, {
     name: "Gimnasia rítmica",
     sex: "F"
   }, {
-    name: "Patinaje artístico",
-    sex: "F"
-  }, {
     name: "Patinaje artístico sobre hielo",
-    sex: "F"
-  }, {
-    name: "Esquí alpino",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Snowboard (halfpipe/slalom)",
-    sex: "F"
+    sex: "both"
   }, {
-    name: "Salto de esquí"
+    name: "Salto de esquí",
+    sex: "both"
   }, {
-    name: "Bobsleigh y Skeleton (en la fase crítica de empuje explosivo inicial)"
+    name: "Bobsleigh y Skeleton (en la fase crítica de empuje explosivo inicial)",
+    sex: "both"
   }, {
-    name: "Fútbol americano (línea ofensiva y defensiva)"
+    name: "Fútbol americano (línea ofensiva y defensiva)",
+    sex: "M"
   }, {
-    name: "Deportes de Precisión y Postura Estable"
+    name: "Deportes de Precisión y Postura Estable",
+    sex: "both"
   }, {
-    name: "Tiro con arco"
+    name: "Tiro con arco",
+    sex: "both"
   }, {
-    name: "Tiro deportivo"
+    name: "Tiro deportivo",
+    sex: "both"
   }, {
-    name: "Golf"
+    name: "Golf",
+    sex: "both"
   }, {
-    name: "Rugby (Delanteros/Forwards)"
+    name: "Rugby (Delanteros/Forwards)",
+    sex: "both"
   }]
 }, {
   id: "mediano",
@@ -738,54 +1395,80 @@ export const CRURAL_CATEGORIES = [{
   womenRange: "79 - 84",
   isMatch: (ic: number, isFemale: boolean) => isFemale ? ic >= 79 && ic <= 84 : ic >= 81 && ic <= 86,
   sports: [{
-    name: "Fútbol (mediocampistas y extremos)"
+    name: "Fútbol (mediocampistas y extremos)",
+    sex: "both"
   }, {
-    name: "Fútbol americano (receptores, esquineros)"
+    name: "Fútbol americano (receptores, esquineros)",
+    sex: "M"
   }, {
-    name: "Rugby (en las posiciones de backs o tres cuartos)"
+    name: "Rugby (en las posiciones de backs o tres cuartos)",
+    sex: "both"
   }, {
-    name: "Decatlón"
+    name: "Decatlón",
+    sex: "M"
   }, {
-    name: "Hockey sobre césped"
-  }, {
-    name: "Hockey sobre hielo"
-  }, {
-    name: "Fútbol australiano"
-  }, {
-    name: "Fútbol sala"
-  }, {
-    name: "Taekwondo (facilita patadas altas con buen alcance y velocidad)"
-  }, {
-    name: "Kickboxing"
-  }, {
-    name: "Muay Thai"
-  }, {
-    name: "Artes marciales mixtas (MMA)"
-  }, {
-    name: "Esgrima (equilibrio entre la estocada larga y la recuperación rápida)"
-  }, {
-    name: "Natación (estilos libre y mariposa) (Velocidad)"
-  }, {
-    name: "Remo (embarcaciones cortas y largas)"
-  }, {
-    name: "Piragüismo / Canotaje"
-  }, {
-    name: "Patinaje de velocidad sobre hielo"
-  }, {
-    name: "Waterpolo"
-  }, {
-    name: "Tenis"
-  }, {
-    name: "Bádminton"
-  }, {
-    name: "Pádel"
-  }, {
-    name: "Squash"
-  }, {
-    name: "Tenis de mesa",
+    name: "Heptatlón",
     sex: "F"
   }, {
-    name: "Balonmano"
+    name: "Hockey sobre césped",
+    sex: "both"
+  }, {
+    name: "Hockey sobre hielo",
+    sex: "both"
+  }, {
+    name: "Fútbol australiano",
+    sex: "M"
+  }, {
+    name: "Fútbol sala",
+    sex: "both"
+  }, {
+    name: "Taekwondo (facilita patadas altas con buen alcance y velocidad)",
+    sex: "both"
+  }, {
+    name: "Kickboxing",
+    sex: "both"
+  }, {
+    name: "Muay Thai",
+    sex: "both"
+  }, {
+    name: "Artes marciales mixtas (MMA)",
+    sex: "both"
+  }, {
+    name: "Esgrima (equilibrio entre la estocada larga y la recuperación rápida)",
+    sex: "both"
+  }, {
+    name: "Natación (estilos libre y mariposa) (Velocidad)",
+    sex: "both"
+  }, {
+    name: "Remo (embarcaciones cortas y largas)",
+    sex: "both"
+  }, {
+    name: "Piragüismo / Canotaje",
+    sex: "both"
+  }, {
+    name: "Patinaje de velocidad sobre hielo",
+    sex: "both"
+  }, {
+    name: "Waterpolo",
+    sex: "both"
+  }, {
+    name: "Tenis",
+    sex: "both"
+  }, {
+    name: "Bádminton",
+    sex: "both"
+  }, {
+    name: "Pádel",
+    sex: "both"
+  }, {
+    name: "Squash",
+    sex: "both"
+  }, {
+    name: "Tenis de mesa",
+    sex: "both"
+  }, {
+    name: "Balonmano",
+    sex: "both"
   }]
 }, {
   id: "alto",
@@ -795,31 +1478,50 @@ export const CRURAL_CATEGORIES = [{
   womenRange: "> 84",
   isMatch: (ic: number, isFemale: boolean) => isFemale ? ic > 84 : ic > 86,
   sports: [{
-    name: "Ciclismo (Ruta-Pista)"
+    name: "Ciclismo (Ruta-Pista)",
+    sex: "both"
   }, {
-    name: "Carreras de velocidad (100m, 200m, 400m)"
+    name: "FlagFootball (IFAF)",
+    sex: "both"
   }, {
-    name: "Carreras de media distancia (800m, 1500m)"
+    name: "Carreras de velocidad (100m, 200m, 400m)",
+    sex: "both"
   }, {
-    name: "Carreras de fondo y Maratón"
+    name: "Carreras de media distancia (800m, 1500m)",
+    sex: "both"
   }, {
-    name: "Carreras con vallas (110m, 400m vallas)"
+    name: "Carreras de fondo y Maratón",
+    sex: "both"
   }, {
-    name: "Carreras de obstáculos (3000m obstáculos)"
+    name: "Carreras con vallas (110m, 400m vallas)",
+    sex: "M"
   }, {
-    name: "Marcha atlética"
+    name: "Carreras con vallas (100m, 400m vallas)",
+    sex: "F"
   }, {
-    name: "Salto de altura"
+    name: "Carreras de obstáculos (3000m obstáculos)",
+    sex: "both"
   }, {
-    name: "Salto de longitud"
+    name: "Marcha atlética",
+    sex: "both"
   }, {
-    name: "Triple salto"
+    name: "Salto de altura",
+    sex: "both"
   }, {
-    name: "Salto con pértiga"
+    name: "Salto de longitud",
+    sex: "both"
   }, {
-    name: "Baloncesto (bases, escoltas y aleros)"
+    name: "Triple salto",
+    sex: "both"
   }, {
-    name: "Voleibol (especialmente centrales y atacantes)"
+    name: "Salto con pértiga",
+    sex: "both"
+  }, {
+    name: "Baloncesto (bases, escoltas y aleros)",
+    sex: "both"
+  }, {
+    name: "Voleibol (especialmente centrales y atacantes)",
+    sex: "both"
   }, {
     name: "Voleibol (centrales, opuestas y receptoras)",
     sex: "F"
@@ -827,22 +1529,26 @@ export const CRURAL_CATEGORIES = [{
     name: "Baloncesto (aleros y pívots móviles)",
     sex: "F"
   }, {
-    name: "Voleibol de playa"
+    name: "Voleibol de playa",
+    sex: "both"
   }, {
-    name: "Netball"
+    name: "Netball",
+    sex: "F"
   }, {
-    name: "Korfbal"
+    name: "Korfbal",
+    sex: "both"
   }, {
-    name: "Tenis (jugadores de saque y red)"
+    name: "Tenis (jugadores de saque y red)",
+    sex: "both"
   }, {
-    name: "Bádminton"
+    name: "Bádminton",
+    sex: "both"
   }, {
-    name: "Taekwondo"
-  }, {
-    name: "Esgrima"
+    name: "Taekwondo",
+    sex: "both"
   }, {
     name: "Esgrima",
-    sex: "F"
+    sex: "both"
   }]
 }].map(cat => ({
   ...cat,
@@ -859,36 +1565,50 @@ export const ACROMIO_ILIAC_CATEGORIES = [{
     name: "Remero de canoa y kayak",
     sex: "M"
   }, {
-    name: "Boxeo"
+    name: "FlagFootball (IFAF)",
+    sex: "both"
   }, {
-    name: "Natación"
+    name: "Fútbol Americano (LFA): Backs defensivos",
+    sex: "M"
   }, {
-    name: "Waterpolo"
+    name: "Fútbol Americano (LFA): Corredores",
+    sex: "M"
   }, {
-    name: "Lanzamientos (bala, disco, jabalina)"
+    name: "Fútbol Americano (LFA): Receptores abiertos",
+    sex: "M"
   }, {
-    name: "Béisbol"
+    name: "Boxeo",
+    sex: "both"
   }, {
-    name: "Escalada"
+    name: "Natación",
+    sex: "both"
   }, {
-    name: "CrossFit"
+    name: "Waterpolo",
+    sex: "both"
   }, {
-    name: "Halterofilia"
+    name: "Lanzamientos (bala, disco, jabalina)",
+    sex: "both"
+  }, {
+    name: "Béisbol",
+    sex: "M"
+  }, {
+    name: "Escalada Deportiva",
+    sex: "both"
+  }, {
+    name: "CrossFit",
+    sex: "both"
+  }, {
+    name: "Halterofilia",
+    sex: "both"
   }, {
     name: "Gimnasia Artística",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Piragüismo y Remo",
     sex: "F"
   }, {
-    name: "CrossFit",
-    sex: "F"
-  }, {
-    name: "Escalada Deportiva",
-    sex: "F"
-  }, {
     name: "Bádminton y Tenis",
-    sex: "F"
+    sex: "both"
   }]
 }, {
   id: "intermedio",
@@ -898,38 +1618,47 @@ export const ACROMIO_ILIAC_CATEGORIES = [{
   womenRange: "75 - 80",
   isMatch: (iai: number, isFemale: boolean) => isFemale ? iai >= 75 && iai <= 80 : iai >= 70 && iai < 75,
   sports: [{
-    name: "Ballet"
+    name: "Ballet",
+    sex: "both"
   }, {
-    name: "Rugby"
+    name: "Fútbol Americano (LFA): Apoyadores",
+    sex: "M"
   }, {
-    name: "Balonmano"
+    name: "Fútbol Americano (LFA): Linieros defensivos",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Mariscales de campo",
+    sex: "M"
+  }, {
+    name: "Rugby",
+    sex: "both"
+  }, {
+    name: "Balonmano",
+    sex: "both"
   }, {
     name: "Gimnasia Rítmica",
     sex: "F"
   }, {
     name: "Atletismo (Fondo y Marcha)",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Fútbol",
-    sex: "F"
-  }, {
-    name: "Balonmano",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Taekwondo",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Boxeo",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Atletismo (Velocidad y Vallas)",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Baloncesto",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Voleibol",
-    sex: "F"
+    sex: "both"
   }]
 }, {
   id: "rectangular",
@@ -939,17 +1668,26 @@ export const ACROMIO_ILIAC_CATEGORIES = [{
   womenRange: "> 80",
   isMatch: (iai: number, isFemale: boolean) => isFemale ? iai > 80 : iai >= 75,
   sports: [{
-    name: "Ciclismo"
+    name: "Ciclismo",
+    sex: "both"
   }, {
-    name: "Gimnasia"
+    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    sex: "M"
   }, {
-    name: "Atletismo (Maratón)"
+    name: "Gimnasia",
+    sex: "both"
   }, {
-    name: "Ballet"
+    name: "Atletismo (Maratón)",
+    sex: "both"
   }, {
-    name: "Deportes de combate de agarre y Powerlifting"
+    name: "Ballet",
+    sex: "both"
   }, {
-    name: "Piragüismo"
+    name: "Deportes de combate de agarre y Powerlifting",
+    sex: "M"
+  }, {
+    name: "Piragüismo",
+    sex: "both"
   }, {
     name: "Halterofilia (Cat. Medias/Pesadas)",
     sex: "F"
@@ -958,7 +1696,7 @@ export const ACROMIO_ILIAC_CATEGORIES = [{
     sex: "F"
   }, {
     name: "Lanzamientos (Peso, Disco, Martillo)",
-    sex: "F"
+    sex: "both"
   }, {
     name: "Judo",
     sex: "F"
@@ -980,11 +1718,17 @@ export const RELATIVE_SPAN_CATEGORIES = [{
   range: "< 99.5%",
   isMatch: (relSpan: number) => relSpan < 99.5,
   sports: [{
-    name: "Gimnasia Artística (anillas, paralelas)"
+    name: "Gimnasia Artística (anillas, paralelas)",
+    sex: "M"
   }, {
-    name: "Halterofilia"
+    name: "Gimnasia Artística (barras asimétricas, viga, suelo)",
+    sex: "F"
   }, {
-    name: "Powerlifting"
+    name: "Halterofilia",
+    sex: "both"
+  }, {
+    name: "Powerlifting",
+    sex: "both"
   }]
 }, {
   id: "igual",
@@ -993,23 +1737,35 @@ export const RELATIVE_SPAN_CATEGORIES = [{
   range: "99.5% - 100.5%",
   isMatch: (relSpan: number) => relSpan >= 99.5 && relSpan <= 100.5,
   sports: [{
-    name: "CrossFit"
+    name: "CrossFit",
+    sex: "both"
   }, {
-    name: "Fútbol (Jugadores de campo)"
+    name: "FlagFootball (IFAF)",
+    sex: "F"
   }, {
-    name: "Atletismo (Velocidad)"
+    name: "Fútbol (Jugadores de campo)",
+    sex: "both"
   }, {
-    name: "Judo"
+    name: "Atletismo (Velocidad)",
+    sex: "both"
   }, {
-    name: "Lucha Olímpica"
+    name: "Judo",
+    sex: "both"
   }, {
-    name: "Fútbol (Porteros)"
+    name: "Lucha Olímpica",
+    sex: "both"
   }, {
-    name: "Tenis"
+    name: "Fútbol (Porteros)",
+    sex: "both"
   }, {
-    name: "Balonmano"
+    name: "Tenis",
+    sex: "both"
   }, {
-    name: "Bádminton"
+    name: "Balonmano",
+    sex: "both"
+  }, {
+    name: "Bádminton",
+    sex: "both"
   }]
 }, {
   id: "mayor",
@@ -1018,35 +1774,69 @@ export const RELATIVE_SPAN_CATEGORIES = [{
   range: "> 100.5%",
   isMatch: (relSpan: number) => relSpan > 100.5,
   sports: [{
-    name: "Atletismo (Afro-americanos)"
+    name: "Atletismo (Afro-americanos)",
+    sex: "both"
   }, {
-    name: "Baloncesto"
+    name: "FlagFootball (IFAF)",
+    sex: "M"
   }, {
-    name: "Boxeo"
+    name: "Fútbol Americano (LFA): Apoyadores",
+    sex: "M"
   }, {
-    name: "Remo"
+    name: "Fútbol Americano (LFA): Backs defensivos",
+    sex: "M"
   }, {
-    name: "Natación (Velocidad/Mariposa)"
+    name: "Fútbol Americano (LFA): Corredores",
+    sex: "M"
   }, {
-    name: "Lanzamientos (bala, disco, jabalina)"
+    name: "Fútbol Americano (LFA): Linieros defensivos",
+    sex: "M"
   }, {
-    name: "Polo acuático"
+    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    sex: "M"
   }, {
-    name: "Voleibol"
+    name: "Fútbol Americano (LFA): Mariscales de campo",
+    sex: "M"
   }, {
-    name: "Remo y Piragüismo"
+    name: "Fútbol Americano (LFA): Receptores abiertos",
+    sex: "M"
   }, {
-    name: "Taekwondo"
+    name: "Baloncesto",
+    sex: "both"
   }, {
-    name: "Natación"
+    name: "Boxeo",
+    sex: "both"
   }, {
-    name: "Escalada Deportiva"
+    name: "Remo",
+    sex: "both"
   }, {
-    name: "Waterpolo"
+    name: "Natación (Velocidad/Mariposa)",
+    sex: "both"
+  }, {
+    name: "Lanzamientos (bala, disco, jabalina)",
+    sex: "both"
+  }, {
+    name: "Voleibol",
+    sex: "both"
+  }, {
+    name: "Remo y Piragüismo",
+    sex: "both"
+  }, {
+    name: "Taekwondo",
+    sex: "both"
+  }, {
+    name: "Natación",
+    sex: "both"
+  }, {
+    name: "Escalada Deportiva",
+    sex: "both"
+  }, {
+    name: "Waterpolo",
+    sex: "both"
   }]
 }].map(cat => ({
   ...cat,
-  sports: normalizeAndSortSportItems(cat.sports)
+  sports: normalizeAndSortSportItems(cat.sports as StatureSportItem[])
 }));
 export const FOOT_LENGTH_CATEGORIES = [{
   id: "macropodio",
@@ -1056,21 +1846,29 @@ export const FOOT_LENGTH_CATEGORIES = [{
   womenRange: "> 15.1%",
   isMatch: (lrp: number, isFemale: boolean) => isFemale ? lrp > 15.1 : lrp > 15.6,
   sports: [{
-    name: "Natación (Velocidad)"
+    name: "Natación (Velocidad)",
+    sex: "both"
   }, {
-    name: "Atletismo (Velocidad)"
+    name: "Atletismo (Velocidad)",
+    sex: "both"
   }, {
-    name: "Remo"
+    name: "Remo",
+    sex: "both"
   }, {
-    name: "Piragüismo"
+    name: "Piragüismo",
+    sex: "both"
   }, {
-    name: "Baloncesto"
+    name: "Baloncesto",
+    sex: "both"
   }, {
-    name: "Voleibol"
+    name: "Voleibol",
+    sex: "both"
   }, {
-    name: "Waterpolo"
+    name: "Waterpolo",
+    sex: "both"
   }, {
-    name: "Saltos (Altura y Longitud)"
+    name: "Saltos (Altura y Longitud)",
+    sex: "both"
   }]
 }, {
   id: "metriopodio",
@@ -1080,31 +1878,47 @@ export const FOOT_LENGTH_CATEGORIES = [{
   womenRange: "14.3% – 15.1%",
   isMatch: (lrp: number, isFemale: boolean) => isFemale ? lrp >= 14.3 && lrp <= 15.1 : lrp >= 14.8 && lrp <= 15.6,
   sports: [{
-    name: "Natación de corta y media Distancia"
+    name: "Natación de corta y media Distancia",
+    sex: "both"
   }, {
-    name: "Balonmano"
+    name: "FlagFootball (IFAF)",
+    sex: "both"
   }, {
-    name: "Tenis"
+    name: "Balonmano",
+    sex: "both"
   }, {
-    name: "Bádminton"
+    name: "Tenis",
+    sex: "both"
   }, {
-    name: "Lanzamientos (bala, disco, jabalina)"
+    name: "Bádminton",
+    sex: "both"
   }, {
-    name: "Atletismo (Velocidad/Vallas)"
+    name: "Lanzamientos (bala, disco, jabalina)",
+    sex: "both"
   }, {
-    name: "Atletismo (Fondo y Marcha)"
+    name: "Atletismo (Velocidad/Vallas)",
+    sex: "both"
   }, {
-    name: "Judo"
+    name: "Atletismo (Fondo y Marcha)",
+    sex: "both"
   }, {
-    name: "Lucha Olímpica"
+    name: "Judo",
+    sex: "both"
   }, {
-    name: "Taekwondo"
+    name: "Lucha Olímpica",
+    sex: "both"
   }, {
-    name: "Boxeo"
+    name: "Taekwondo",
+    sex: "both"
   }, {
-    name: "Fútbol (Jugadores de campo)"
+    name: "Boxeo",
+    sex: "both"
   }, {
-    name: "CrossFit"
+    name: "Fútbol (Jugadores de campo)",
+    sex: "both"
+  }, {
+    name: "CrossFit",
+    sex: "both"
   }]
 }, {
   id: "braquipodio",
@@ -1114,21 +1928,43 @@ export const FOOT_LENGTH_CATEGORIES = [{
   womenRange: "< 14.3%",
   isMatch: (lrp: number, isFemale: boolean) => isFemale ? lrp < 14.3 : lrp < 14.8,
   sports: [{
-    name: "Natación de corta y media Distancia"
+    name: "Natación de corta y media Distancia",
+    sex: "both"
   }, {
-    name: "Gimnasia Artística"
+    name: "Gimnasia Artística",
+    sex: "both"
   }, {
-    name: "Powerlifting"
+    name: "Powerlifting",
+    sex: "both"
   }, {
-    name: "Halterofilia"
+    name: "Halterofilia",
+    sex: "both"
   }]
 }].map(cat => ({
   ...cat,
-  sports: normalizeAndSortSportItems(cat.sports)
+  sports: normalizeAndSortSportItems(cat.sports as StatureSportItem[])
 }));
-export const isSportApplicableForSex = (sport: string, isFemale: boolean): boolean => {
-  if (!isFemale) return !sport.toLowerCase().includes("mujer");
-  return true;
+export const isSportApplicableForSex = (sport: string | StatureSportItem, isFemale: boolean): boolean => {
+  if (typeof sport !== "string") return isStatureSportApplicableForSex(sport, isFemale);
+  const lower = sport.toLowerCase();
+  if (!isFemale) return !lower.includes("mujer");
+  return !(
+    lower.includes("grecorromana") ||
+    lower.includes("decatl") ||
+    lower.includes("110m vallas") ||
+    lower.includes("110 m vallas") ||
+    lower.includes("futbol americano") ||
+    lower.includes("fútbol americano") ||
+    lower.includes("futbol australiano") ||
+    lower.includes("fútbol australiano") ||
+    lower.includes("beisbol") ||
+    lower.includes("béisbol") ||
+    lower.includes("cricket") ||
+    lower.includes("críquet") ||
+    lower.includes("criket") ||
+    lower.includes("strongman") ||
+    lower.includes("piloto")
+  );
 };
 export const TRIAL_CATEGORY_LABELS: Record<TrialCategoryId, string> = {
   basic: "Básicas",
@@ -1910,7 +2746,7 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
           shortLabel: "Í. Córmico",
           hasData: Boolean(proportionalityIndices.cormicCategory),
           isPrincipal: true,
-          sports: (proportionalityIndices.cormicCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+          sports: (proportionalityIndices.cormicCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
         },
         {
           id: "lres",
@@ -1918,7 +2754,7 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
           shortLabel: "L.R.E.S",
           hasData: Boolean(proportionalityIndices.lresCategory),
           isPrincipal: false,
-          sports: (proportionalityIndices.lresCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+          sports: (proportionalityIndices.lresCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
         },
         {
           id: "brachial",
@@ -1926,7 +2762,7 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
           shortLabel: "Í. Braquial",
           hasData: Boolean(proportionalityIndices.brachialCategory),
           isPrincipal: true,
-          sports: (proportionalityIndices.brachialCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+          sports: (proportionalityIndices.brachialCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
         },
         {
           id: "lrei",
@@ -1934,7 +2770,7 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
           shortLabel: "L.R.E.I",
           hasData: Boolean(proportionalityIndices.lreiCategory),
           isPrincipal: false,
-          sports: (proportionalityIndices.lreiCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+          sports: (proportionalityIndices.lreiCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
         },
         {
           id: "irmi",
@@ -1942,7 +2778,7 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
           shortLabel: "IRMI",
           hasData: Boolean(proportionalityIndices.irmiCategory),
           isPrincipal: false,
-          sports: (proportionalityIndices.irmiCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale)),
+          sports: (proportionalityIndices.irmiCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name),
         },
         {
           id: "crural",
@@ -2212,6 +3048,15 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
         return next;
       });
     }
+    if (field === "sex") {
+      if (val === "F" && selectedSportId === "soccer") {
+        setSelectedSportId("mx_f_futbol");
+        setLastActiveSportId("mx_f_futbol");
+      } else if (val === "M" && selectedSportId === "mx_f_futbol") {
+        setSelectedSportId("soccer");
+        setLastActiveSportId("soccer");
+      }
+    }
     applyFieldUpdate(field, val);
   };
   const handleDateChange = (field: 'measurementDate' | 'birthDate', val: string) => {
@@ -2278,27 +3123,27 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
       indexName: "Índice Córmico",
       resultValue: proportionalityIndices.cormic !== null ? `${proportionalityIndices.cormic}%` : "Sin datos",
       classification: proportionalityIndices.cormicCategory?.name || "Pendiente",
-      sports: (proportionalityIndices.cormicCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale))
+      sports: (proportionalityIndices.cormicCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name)
     }, {
       indexName: "Long. Relativa Ext. Superior (L.R.E.S)",
       resultValue: proportionalityIndices.lres !== null ? `${proportionalityIndices.lres}%` : "Sin datos",
       classification: proportionalityIndices.lresCategory?.name || "Pendiente",
-      sports: (proportionalityIndices.lresCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale))
+      sports: (proportionalityIndices.lresCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name)
     }, {
       indexName: "Índice Braquial (I.B)",
       resultValue: proportionalityIndices.brachialIndex !== null ? `${proportionalityIndices.brachialIndex}%` : "Sin datos",
       classification: proportionalityIndices.brachialCategory?.name || "Pendiente",
-      sports: (proportionalityIndices.brachialCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale))
+      sports: (proportionalityIndices.brachialCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name)
     }, {
       indexName: "Long. Relativa Ext. Inferior (L.R.E.I)",
       resultValue: proportionalityIndices.lrei !== null ? `${proportionalityIndices.lrei}%` : "Sin datos",
       classification: proportionalityIndices.lreiCategory?.name || "Pendiente",
-      sports: (proportionalityIndices.lreiCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale))
+      sports: (proportionalityIndices.lreiCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name)
     }, {
       indexName: "Índice Relativo Miembros Inf. (IRMI - Manouvrier)",
       resultValue: proportionalityIndices.irmi !== null ? `${proportionalityIndices.irmi}%` : "Sin datos",
       classification: proportionalityIndices.irmiCategory?.name || "Pendiente",
-      sports: (proportionalityIndices.irmiCategory?.sports || []).filter(s => isSportApplicableForSex(s, isFemale))
+      sports: (proportionalityIndices.irmiCategory?.sports || []).filter(s => isStatureSportApplicableForSex(s, isFemale)).map(s => s.name)
     }, {
       indexName: "Índice Crural (I.C)",
       resultValue: proportionalityIndices.cruralIndex !== null ? `${proportionalityIndices.cruralIndex}%${proportionalityIndices.longMusloSource === "derived" ? " (ESTIMADO)" : ""}` : "Sin datos",
@@ -2522,14 +3367,17 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                           const isCurrent = proportionalityIndices.cormicCategory?.id === row.id;
                           return <tr className={`transition-colors ${isCurrent ? "bg-emerald-50/90 font-medium text-emerald-950" : "hover:bg-slate-50 text-slate-700"}`} key={row.id}><td className="py-2.5 px-3 font-semibold"><div className="flex items-center gap-1.5">{isCurrent && <CircleCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}<span>{row.name}</span></div></td><td className="py-2.5 px-3 text-slate-600">{row.reference}</td><td className={`py-2.5 px-3 font-mono ${!isAthleteFemale ? "font-bold text-teal-900 bg-teal-50/50" : ""}`}>{row.menRange}</td><td className={`py-2.5 px-3 font-mono ${isAthleteFemale ? "font-bold text-teal-900 bg-teal-50/50" : ""}`}>{row.womenRange}</td><td className="py-2.5 px-3 text-center">{isCurrent ? <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-bold tracking-wide shadow-2xs">ACTUAL</span> : <span className="text-slate-400 text-[10px]">—</span>}</td></tr>;
                         })}</tbody></table></div></div>{(() => {
-                  const applicableCormicSports = currentCategoryInfo.sports.filter(s => isSportApplicableForSex(s, isAthleteFemale));
-                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por Categoría Córmica</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableCormicSports.length}{" deportes listados"}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{CORMIC_CATEGORIES.map(cat => {
+                  const applicableCormicSports = currentCategoryInfo.sports.filter(s => isStatureSportApplicableForSex(s, isAthleteFemale));
+                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por Categoría Córmica</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableCormicSports.length}{" deportes listados ("}{isAthleteFemale ? "Mujer / Ambos" : "Hombre / Ambos"})</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{CORMIC_CATEGORIES.map(cat => {
                         const isSelected = activeCormicTabId === cat.id;
                         const isAthletesCat = proportionalityIndices.cormicCategory?.id === cat.id;
                         return <button type="button" onClick={() => setSelectedCormicTab(cat.id)} className={`py-1.5 px-2 text-[11px] font-medium rounded-md transition-all text-center flex flex-wrap items-center justify-center gap-1 leading-tight cursor-pointer ${isSelected ? "bg-white text-slate-900 font-bold shadow-xs border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"}`} key={cat.id}><span>{cat.name}</span><span className="text-[10px] text-slate-400 font-normal">({cat.reference})</span>{isAthletesCat && <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Tu categoría antropométrica" />}</button>;
                       })}</div><div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-2"><div className="flex flex-wrap items-center justify-between gap-1.5"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span className="text-xs font-bold text-slate-800">{currentCategoryInfo.name}</span><span className="text-[11px] text-slate-500">{"— Referencia: "}<strong className="text-emerald-700">{currentCategoryInfo.reference}</strong></span></div></div><div className="flex flex-wrap gap-1.5">{applicableCormicSports.map((sport, idx) => {
                           const isCurrentBiotipo = proportionalityIndices.cormicCategory?.id === currentCategoryInfo.id;
-                          return <span className={`px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-emerald-50 text-emerald-900 border-emerald-200/90 hover:bg-emerald-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}>{sport}</span>;
+                          const sexTarget = getStatureSportSex(sport);
+                          const sexLabel = sexTarget === "both" ? "Ambos" : sexTarget === "F" ? "Mujer" : "Hombre";
+                          const sexTagClass = sexTarget === "both" ? "bg-emerald-100/80 text-emerald-800 border-emerald-200" : sexTarget === "F" ? "bg-rose-100/80 text-rose-800 border-rose-200" : "bg-sky-100/80 text-sky-800 border-sky-200";
+                          return <span className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-emerald-50 text-emerald-900 border-emerald-200/90 hover:bg-emerald-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}><span className="break-words">{sport.name}</span><span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold border leading-none shrink-0 ${sexTagClass}`}>{sexLabel}</span></span>;
                         })}</div></div></div>;
                 })()}</div>;
             })()}{(() => {
@@ -2541,14 +3389,17 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                           const isCurrent = proportionalityIndices.lresCategory?.id === row.id;
                           return <tr className={`transition-colors ${isCurrent ? "bg-indigo-50/90 font-medium text-indigo-950" : "hover:bg-slate-50 text-slate-700"}`} key={row.id}><td className="py-2.5 px-3 font-semibold"><div className="flex items-center gap-1.5">{isCurrent && <CircleCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}<span>{row.name}</span></div></td><td className="py-2.5 px-3 text-slate-600">{row.reference}</td><td className={`py-2.5 px-3 font-mono ${!isAthleteFemale ? "font-bold text-indigo-900 bg-indigo-50/50" : ""}`}>{row.menRange}</td><td className={`py-2.5 px-3 font-mono ${isAthleteFemale ? "font-bold text-indigo-900 bg-indigo-50/50" : ""}`}>{row.womenRange}</td><td className="py-2.5 px-3 text-center">{isCurrent ? <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[9.5px] font-bold tracking-wide shadow-2xs">ACTUAL</span> : <span className="text-slate-400 text-[10px]">—</span>}</td></tr>;
                         })}</tbody></table></div></div>{(() => {
-                  const applicableLresSports = currentLresInfo.sports.filter(s => isSportApplicableForSex(s, isAthleteFemale));
-                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por Longitud de Extremidad Superior</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableLresSports.length}{" deportes listados"}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{LRES_CATEGORIES.map(cat => {
+                  const applicableLresSports = currentLresInfo.sports.filter(s => isStatureSportApplicableForSex(s, isAthleteFemale));
+                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por Longitud de Extremidad Superior</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableLresSports.length}{" deportes listados ("}{isAthleteFemale ? "Mujer / Ambos" : "Hombre / Ambos"})</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{LRES_CATEGORIES.map(cat => {
                         const isSelected = activeLresTabId === cat.id;
                         const isAthletesCat = proportionalityIndices.lresCategory?.id === cat.id;
                         return <button type="button" onClick={() => setSelectedLresTab(cat.id)} className={`py-1.5 px-2 text-[11px] font-medium rounded-md transition-all text-center flex flex-wrap items-center justify-center gap-1 leading-tight cursor-pointer ${isSelected ? "bg-white text-slate-900 font-bold shadow-xs border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"}`} key={cat.id}><span>{cat.name}</span><span className="text-[10px] text-slate-400 font-normal">({isAthleteFemale ? cat.womenRange : cat.menRange})</span>{isAthletesCat && <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" title="Tu proporción actual" />}</button>;
                       })}</div><div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-2"><div className="flex flex-wrap items-center justify-between gap-1.5"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span className="text-xs font-bold text-slate-800">{"Categoría: "}{currentLresInfo.name}</span><span className="text-[11px] text-slate-500">{"— Referencia: "}<strong className="text-indigo-700">{currentLresInfo.reference}</strong></span></div></div><div className="flex flex-wrap gap-1.5">{applicableLresSports.map((sport, idx) => {
                           const isCurrentBiotipo = proportionalityIndices.lresCategory?.id === currentLresInfo.id;
-                          return <span className={`px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-indigo-50 text-indigo-900 border-indigo-200/90 hover:bg-indigo-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}>{sport}</span>;
+                          const sexTarget = getStatureSportSex(sport);
+                          const sexLabel = sexTarget === "both" ? "Ambos" : sexTarget === "F" ? "Mujer" : "Hombre";
+                          const sexTagClass = sexTarget === "both" ? "bg-emerald-100/80 text-emerald-800 border-emerald-200" : sexTarget === "F" ? "bg-rose-100/80 text-rose-800 border-rose-200" : "bg-sky-100/80 text-sky-800 border-sky-200";
+                          return <span className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-indigo-50 text-indigo-900 border-indigo-200/90 hover:bg-indigo-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}><span className="break-words">{sport.name}</span><span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold border leading-none shrink-0 ${sexTagClass}`}>{sexLabel}</span></span>;
                         })}</div></div></div>;
                 })()}</div>;
             })()}{(() => {
@@ -2560,14 +3411,17 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                           const isCurrent = proportionalityIndices.brachialCategory?.id === row.id;
                           return <tr className={`transition-colors ${isCurrent ? "bg-amber-50/90 font-medium text-amber-950" : "hover:bg-slate-50 text-slate-700"}`} key={row.id}><td className="py-2.5 px-3 font-semibold"><div className="flex items-center gap-1.5">{isCurrent && <CircleCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />}<span>{row.name}</span></div></td><td className="py-2.5 px-3 text-slate-600">{row.reference}</td><td className="py-2.5 px-3 font-mono font-medium text-slate-800">{row.range}</td><td className="py-2.5 px-3 text-center">{isCurrent ? <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-600 text-white text-[9.5px] font-bold tracking-wide shadow-2xs">ACTUAL</span> : <span className="text-slate-400 text-[10px]">—</span>}</td></tr>;
                         })}</tbody></table></div></div>{(() => {
-                  const applicableBrachialSports = currentBrachialInfo.sports.filter(s => isSportApplicableForSex(s, isAthleteFemale));
-                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por Índice Braquial</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableBrachialSports.length}{" deportes listados"}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{BRACHIAL_CATEGORIES.map(cat => {
+                  const applicableBrachialSports = currentBrachialInfo.sports.filter(s => isStatureSportApplicableForSex(s, isAthleteFemale));
+                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por Índice Braquial</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableBrachialSports.length}{" deportes listados ("}{isAthleteFemale ? "Mujer / Ambos" : "Hombre / Ambos"})</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{BRACHIAL_CATEGORIES.map(cat => {
                         const isSelected = activeBrachialTabId === cat.id;
                         const isAthletesCat = proportionalityIndices.brachialCategory?.id === cat.id;
                         return <button type="button" onClick={() => setSelectedBrachialTab(cat.id)} className={`py-1.5 px-2 text-[11px] font-medium rounded-md transition-all text-center flex flex-wrap items-center justify-center gap-1 leading-tight cursor-pointer ${isSelected ? "bg-white text-slate-900 font-bold shadow-xs border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"}`} key={cat.id}><span>{cat.name}</span><span className="text-[10px] text-slate-400 font-normal">({cat.range})</span>{isAthletesCat && <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Tu proporción actual" />}</button>;
                       })}</div><div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-2"><div className="flex flex-wrap items-center justify-between gap-1.5"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span className="text-xs font-bold text-slate-800">{"Categoría: "}{currentBrachialInfo.name}</span><span className="text-[11px] text-slate-500">{"— Referencia: "}<strong className="text-amber-700">{currentBrachialInfo.reference}</strong></span></div></div><div className="flex flex-wrap gap-1.5">{applicableBrachialSports.map((sport, idx) => {
                           const isCurrentBiotipo = proportionalityIndices.brachialCategory?.id === currentBrachialInfo.id;
-                          return <span className={`px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-amber-50 text-amber-900 border-amber-200/90 hover:bg-amber-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}>{sport}</span>;
+                          const sexTarget = getStatureSportSex(sport);
+                          const sexLabel = sexTarget === "both" ? "Ambos" : sexTarget === "F" ? "Mujer" : "Hombre";
+                          const sexTagClass = sexTarget === "both" ? "bg-emerald-100/80 text-emerald-800 border-emerald-200" : sexTarget === "F" ? "bg-rose-100/80 text-rose-800 border-rose-200" : "bg-sky-100/80 text-sky-800 border-sky-200";
+                          return <span className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-amber-50 text-amber-900 border-amber-200/90 hover:bg-amber-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}><span className="break-words">{sport.name}</span><span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold border leading-none shrink-0 ${sexTagClass}`}>{sexLabel}</span></span>;
                         })}</div></div></div>;
                 })()}</div>;
             })()}{(() => {
@@ -2579,14 +3433,17 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                           const isCurrent = proportionalityIndices.lreiCategory?.id === row.id;
                           return <tr className={`transition-colors ${isCurrent ? "bg-teal-50/90 font-medium text-teal-950" : "hover:bg-slate-50 text-slate-700"}`} key={row.id}><td className="py-2.5 px-3 font-semibold"><div className="flex items-center gap-1.5">{isCurrent && <CircleCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />}<span>{row.name}</span></div></td><td className="py-2.5 px-3 text-slate-600">{row.reference}</td><td className="py-2.5 px-3 font-mono font-medium text-slate-800">{row.range}</td><td className="py-2.5 px-3 text-center">{isCurrent ? <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-teal-600 text-white text-[9.5px] font-bold tracking-wide shadow-2xs">ACTUAL</span> : <span className="text-slate-400 text-[10px]">—</span>}</td></tr>;
                         })}</tbody></table></div></div>{(() => {
-                  const applicableLreiSports = currentLreiInfo.sports.filter(s => isSportApplicableForSex(s, isAthleteFemale));
-                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por L.R.E.I</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableLreiSports.length}{" deportes listados"}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{LREI_CATEGORIES.map(cat => {
+                  const applicableLreiSports = currentLreiInfo.sports.filter(s => isStatureSportApplicableForSex(s, isAthleteFemale));
+                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por L.R.E.I</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableLreiSports.length}{" deportes listados ("}{isAthleteFemale ? "Mujer / Ambos" : "Hombre / Ambos"})</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{LREI_CATEGORIES.map(cat => {
                         const isSelected = activeLreiTabId === cat.id;
                         const isAthletesCat = proportionalityIndices.lreiCategory?.id === cat.id;
                         return <button type="button" onClick={() => setSelectedLreiTab(cat.id)} className={`py-1.5 px-2 text-[11px] font-medium rounded-md transition-all text-center flex flex-wrap items-center justify-center gap-1 leading-tight cursor-pointer ${isSelected ? "bg-white text-slate-900 font-bold shadow-xs border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"}`} key={cat.id}><span>{cat.name}</span><span className="text-[10px] text-slate-400 font-normal">({cat.range})</span>{isAthletesCat && <span className="w-2 h-2 rounded-full bg-teal-500 shrink-0" title="Tu proporción actual" />}</button>;
                       })}</div><div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-2"><div className="flex flex-wrap items-center justify-between gap-1.5"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span className="text-xs font-bold text-slate-800">{"Categoría: "}{currentLreiInfo.name}</span><span className="text-[11px] text-slate-500">{"— Referencia: "}<strong className="text-teal-700">{currentLreiInfo.reference}</strong></span></div></div><div className="flex flex-wrap gap-1.5">{applicableLreiSports.map((sport, idx) => {
                           const isCurrentBiotipo = proportionalityIndices.lreiCategory?.id === currentLreiInfo.id;
-                          return <span className={`px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-teal-50 text-teal-900 border-teal-200/90 hover:bg-teal-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}>{sport}</span>;
+                          const sexTarget = getStatureSportSex(sport);
+                          const sexLabel = sexTarget === "both" ? "Ambos" : sexTarget === "F" ? "Mujer" : "Hombre";
+                          const sexTagClass = sexTarget === "both" ? "bg-emerald-100/80 text-emerald-800 border-emerald-200" : sexTarget === "F" ? "bg-rose-100/80 text-rose-800 border-rose-200" : "bg-sky-100/80 text-sky-800 border-sky-200";
+                          return <span className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-teal-50 text-teal-900 border-teal-200/90 hover:bg-teal-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}><span className="break-words">{sport.name}</span><span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold border leading-none shrink-0 ${sexTagClass}`}>{sexLabel}</span></span>;
                         })}</div></div></div>;
                 })()}</div>;
             })()}{(() => {
@@ -2598,14 +3455,17 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                           const isCurrent = proportionalityIndices.irmiCategory?.id === row.id;
                           return <tr className={`transition-colors ${isCurrent ? "bg-emerald-50/90 font-medium text-emerald-950" : "hover:bg-slate-50 text-slate-700"}`} key={row.id}><td className="py-2.5 px-3 font-semibold"><div className="flex items-center gap-1.5">{isCurrent && <CircleCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}<span>{row.name}</span></div></td><td className="py-2.5 px-3 text-slate-600">{row.reference}</td><td className="py-2.5 px-3 font-mono font-medium text-slate-800">{row.range}</td><td className="py-2.5 px-3 text-center">{isCurrent ? <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9.5px] font-bold tracking-wide shadow-2xs">ACTUAL</span> : <span className="text-slate-400 text-[10px]">—</span>}</td></tr>;
                         })}</tbody></table></div></div>{(() => {
-                  const applicableIrmiSports = currentIrmiInfo.sports.filter(s => isSportApplicableForSex(s, isAthleteFemale));
-                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por IRMI (Manouvrier)</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableIrmiSports.length}{" deportes listados"}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{IRMI_CATEGORIES.map(cat => {
+                  const applicableIrmiSports = currentIrmiInfo.sports.filter(s => isStatureSportApplicableForSex(s, isAthleteFemale));
+                  return <div className="space-y-2.5 pt-2 border-t border-slate-100"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"><div className="flex items-center gap-1.5"><img src="/assets/aistudio/3d34b350-a52d-4cd0-ab6d-ee928ad372ac_4dbbe7ac.webp" alt="Deportes Recomendados" className="w-8 h-8 object-contain rounded-[4px] shrink-0 mix-blend-multiply" /><h5 className="text-xs font-bold text-slate-800">Deportes Recomendados por IRMI (Manouvrier)</h5></div><span className="text-[10px] font-mono text-slate-500">{applicableIrmiSports.length}{" deportes listados ("}{isAthleteFemale ? "Mujer / Ambos" : "Hombre / Ambos"})</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">{IRMI_CATEGORIES.map(cat => {
                         const isSelected = activeIrmiTabId === cat.id;
                         const isAthletesCat = proportionalityIndices.irmiCategory?.id === cat.id;
                         return <button type="button" onClick={() => setSelectedIrmiTab(cat.id)} className={`py-1.5 px-2 text-[11px] font-medium rounded-md transition-all text-center flex flex-wrap items-center justify-center gap-1 leading-tight cursor-pointer ${isSelected ? "bg-white text-slate-900 font-bold shadow-xs border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"}`} key={cat.id}><span>{cat.name}</span><span className="text-[10px] text-slate-400 font-normal">({cat.range})</span>{isAthletesCat && <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Tu proporción actual" />}</button>;
                       })}</div><div className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-2"><div className="flex flex-wrap items-center justify-between gap-1.5"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span className="text-xs font-bold text-slate-800">{"Categoría: "}{currentIrmiInfo.name}</span><span className="text-[11px] text-slate-500">{"— Referencia: "}<strong className="text-emerald-700">{currentIrmiInfo.reference}</strong></span></div></div><div className="flex flex-wrap gap-1.5">{applicableIrmiSports.map((sport, idx) => {
                           const isCurrentBiotipo = proportionalityIndices.irmiCategory?.id === currentIrmiInfo.id;
-                          return <span className={`px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-emerald-50 text-emerald-900 border-emerald-200/90 hover:bg-emerald-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}>{sport}</span>;
+                          const sexTarget = getStatureSportSex(sport);
+                          const sexLabel = sexTarget === "both" ? "Ambos" : sexTarget === "F" ? "Mujer" : "Hombre";
+                          const sexTagClass = sexTarget === "both" ? "bg-emerald-100/80 text-emerald-800 border-emerald-200" : sexTarget === "F" ? "bg-rose-100/80 text-rose-800 border-rose-200" : "bg-sky-100/80 text-sky-800 border-sky-200";
+                          return <span className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-emerald-50 text-emerald-900 border-emerald-200/90 hover:bg-emerald-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}><span className="break-words">{sport.name}</span><span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold border leading-none shrink-0 ${sexTagClass}`}>{sexLabel}</span></span>;
                         })}</div></div></div>;
                 })()}</div>;
             })()}{(() => {
@@ -2677,7 +3537,7 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                           const sexLabel = sexTarget === "both" ? "Ambos" : sexTarget === "F" ? "Mujer" : "Hombre";
                           const sexTagClass = sexTarget === "both" ? "bg-emerald-100/80 text-emerald-800 border-emerald-200" : sexTarget === "F" ? "bg-rose-100/80 text-rose-800 border-rose-200" : "bg-sky-100/80 text-sky-800 border-sky-200";
                           return <span className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-violet-50 text-violet-900 border-violet-200/90 hover:bg-violet-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}><span className="break-words">{sport.name}</span><span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold border leading-none shrink-0 ${sexTagClass}`}>{sexLabel}</span></span>;
-                        })}</div> : <p className="text-[11px] text-slate-500 italic">No hay deportes clasificados para mujer en esta categoría (los deportes sin especificación de sexo se muestran solo en hombres).</p>}</div></div>;
+                        })}</div> : <p className="text-[11px] text-slate-500 italic">No hay deportes registrados específicamente para mujer en esta categoría.</p>}</div></div>;
                 })()}</div>;
             })()}{(() => {
               const activeFootTabId = selectedFootTab || proportionalityIndices.footCategory?.id || "macropodio";
@@ -2699,9 +3559,9 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                           const sexLabel = sexTarget === "both" ? "Ambos" : sexTarget === "F" ? "Mujer" : "Hombre";
                           const sexTagClass = sexTarget === "both" ? "bg-emerald-100/80 text-emerald-800 border-emerald-200" : sexTarget === "F" ? "bg-rose-100/80 text-rose-800 border-rose-200" : "bg-sky-100/80 text-sky-800 border-sky-200";
                           return <span className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border font-medium max-w-full break-words transition-colors ${isCurrentBiotipo ? "bg-orange-50 text-orange-900 border-orange-200/90 hover:bg-orange-100" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900"}`} key={idx}><span className="break-words">{sport.name}</span><span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold border leading-none shrink-0 ${sexTagClass}`}>{sexLabel}</span></span>;
-                        })}</div> : <p className="text-[11px] text-slate-500 italic">No hay deportes clasificados para mujer en esta categoría (los deportes sin especificación de sexo se muestran solo en hombres).</p>}</div></div>;
+                        })}</div> : <p className="text-[11px] text-slate-500 italic">No hay deportes registrados específicamente para mujer en esta categoría.</p>}</div></div>;
                 })()}</div>;
-            })()}<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"><div className="p-4 bg-white border-2 border-sky-300 rounded-xl shadow-xs space-y-2.5"><div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100"><div><h4 className="text-sm font-bold text-slate-900 leading-tight">Índice de Masa Corporal (IMC)</h4><span className="text-[10.5px] text-slate-500 font-mono">IMC = masa (kg) / (estatura en m)²</span></div><div className="text-right shrink-0">{proportionalityIndices.bmi !== null ? <><span className="text-xl font-mono font-black text-sky-700">{proportionalityIndices.bmi} <span className="text-xs font-semibold">kg/m²</span></span><div><span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">{proportionalityIndices.bmiCategory}</span></div></> : <span className="text-[10.5px] text-amber-800 font-medium">Requiere peso y estatura</span>}</div></div><div className="text-[10.5px] text-slate-600 space-y-1"><p>Clasificación OMS adultos: &lt; 18.5 Bajo peso · 18.5–24.9 Normopeso · 25.0–29.9 Sobrepeso · ≥ 30.0 Obesidad.</p></div></div><div className="p-4 bg-white border-2 border-teal-300 rounded-xl shadow-xs space-y-2.5"><div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100"><div><h4 className="text-sm font-bold text-slate-900 leading-tight">Índice Cintura-Cadera (ICC)</h4><span className="text-[10.5px] text-slate-500 font-mono">ICC = cintura (cm) / cadera (cm)</span></div><div className="text-right shrink-0">{proportionalityIndices.whr !== null ? <><span className="text-xl font-mono font-black text-teal-700">{proportionalityIndices.whr}</span><div><span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${proportionalityIndices.whr >= proportionalityIndices.whrThreshold ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-teal-100 text-teal-800 border-teal-200"}`}>{proportionalityIndices.whrCategory}</span></div></> : <span className="text-[10.5px] text-amber-800 font-medium">Requiere cintura y cadera</span>}</div></div><div className="text-[10.5px] text-slate-600 space-y-1"><p>Corte OMS riesgo elevado: Hombres ≥ {CONSTANTES.INDICES_ANTROPOMETRICOS.ICC_RIESGO.HOMBRES_ALTO.toFixed(2)} · Mujeres ≥ {CONSTANTES.INDICES_ANTROPOMETRICOS.ICC_RIESGO.MUJERES_ALTO.toFixed(2)}.</p></div></div></div>{(() => {
+            })()}{(() => {
               const sourceItems = sportRanking.items;
               const visibleItems = showAllRankedSports ? sourceItems : sourceItems.slice(0, 10);
               const sexLabelText = isakProfile.sex === "F" ? "Mujeres / Ambos" : "Hombres / Ambos";
@@ -2786,12 +3646,12 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                 if (selectedSportId !== "none" && selectedSportId !== "custom") setLastActiveSportId(selectedSportId);
                 setSelectedSportId("custom");
               } else {
-                setSelectedSportId(lastActiveSportId || "soccer");
+                setSelectedSportId(lastActiveSportId || (isakProfile.sex === "F" ? "mx_f_futbol" : "soccer"));
               }
             }} className={`text-[11px] px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1.5 cursor-pointer border shadow-2xs whitespace-nowrap ${isCustomSport ? "bg-amber-600 hover:bg-amber-700 text-white border-amber-600" : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300"}`} title={isCustomSport ? "Volver a la lista de deportes predefinidos" : "Ingresar valores propios de Endomorfia, Mesomorfia y Ectomorfia"}><SlidersVertical className="w-3 h-3 shrink-0" /><span>{isCustomSport ? "Deportes" : "+ Personalizar Deporte"}</span></button><button type="button" onClick={() => {
               if (isNoSportCompare) {
                 setIsCustomSport(false);
-                setSelectedSportId(lastActiveSportId || "soccer");
+                setSelectedSportId(lastActiveSportId || (isakProfile.sex === "F" ? "mx_f_futbol" : "soccer"));
               } else {
                 if (selectedSportId !== "none" && selectedSportId !== "custom") setLastActiveSportId(selectedSportId);
                 setIsCustomSport(false);
@@ -2816,7 +3676,7 @@ export const MeasurementsPanel: React.FC<MeasurementsPanelProps> = ({
                   const mexicoFemaleProfiles = sortAlphabetically(SPORT_PROFILES.filter(s => s.sex === "F" && s.origin === "mexico"));
                   const mexicoMaleProfiles = sortAlphabetically(SPORT_PROFILES.filter(s => s.sex === "M" && s.origin === "mexico"));
                   const generalProfiles = sortAlphabetically(SPORT_PROFILES.filter(s => !s.sex));
-                  return <>{isakProfile.sex === "F" ? <><optgroup label="Tabla referencia — sexo femenino">{femaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Tabla referencia — sexo masculino">{maleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Deporte/México — Femenino">{mexicoFemaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Deporte/México — Masculino">{mexicoMaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup></> : <><optgroup label="Tabla referencia — sexo masculino">{maleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Tabla referencia — sexo femenino">{femaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Deporte/México — Masculino">{mexicoMaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Deporte/México — Femenino">{mexicoFemaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup></>}<optgroup label="Perfiles generales">{generalProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><option value="custom">Ingresar valores personalizados...</option></>;
+                  return <>{isakProfile.sex === "F" ? <><optgroup label="Tabla referencia — sexo femenino">{femaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Tabla referencia — sexo masculino">{maleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Deporte/México — Femenino">{mexicoFemaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Deporte/México — Masculino">{mexicoMaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup></> : <><optgroup label="Tabla referencia — sexo masculino">{maleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Tabla referencia — sexo femenino">{femaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Deporte/México — Masculino">{mexicoMaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup><optgroup label="Deporte/México — Femenino">{mexicoFemaleProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup></>}{generalProfiles.length > 0 && <optgroup label="Perfiles generales">{generalProfiles.map(s => <option value={s.id} key={s.id}>{formatSportOptionName(s)}</option>)}</optgroup>}<option value="custom">Ingresar valores personalizados...</option></>;
                 })()}</select></div><div className="grid grid-cols-3 gap-2 text-center"><div className="p-1.5 bg-amber-50/70 border border-amber-200 rounded-md"><span className="text-[9.5px] font-bold text-amber-800 uppercase block">Endo Ref.</span><span className="font-mono text-sm font-bold text-amber-950">{Number(selectedSport.targetEndo).toFixed(1)}</span></div><div className="p-1.5 bg-sky-50/70 border border-sky-200 rounded-md"><span className="text-[9.5px] font-bold text-sky-800 uppercase block">Meso Ref.</span><span className="font-mono text-sm font-bold text-sky-950">{Number(selectedSport.targetMeso).toFixed(1)}</span></div><div className="p-1.5 bg-emerald-50/70 border border-emerald-200 rounded-md"><span className="text-[9.5px] font-bold text-emerald-800 uppercase block">Ecto Ref.</span><span className="font-mono text-sm font-bold text-emerald-950">{Number(selectedSport.targetEcto).toFixed(1)}</span></div></div></div> : null : <div className="p-3 bg-gradient-to-br from-amber-50/60 via-sky-50/40 to-emerald-50/50 border border-amber-200/90 rounded-lg space-y-2.5"><div className="flex flex-wrap items-center justify-between gap-1.5"><span className="text-[11px] font-bold text-amber-950 uppercase tracking-wide">Somatotipo Objetivo del Deporte</span><span className="text-[9.5px] text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded font-mono font-semibold border border-amber-200">Entrada Manual</span></div><div><label className="text-[10px] font-semibold text-slate-700 block mb-1">Nombre de la disciplina o deporte:</label><input type="text" value={customSportData.name} onChange={e => setCustomSportData({
                 ...customSportData,
                 name: e.target.value

@@ -1309,7 +1309,10 @@ export function formatTargetSportDisplayName(
   let baseName = cleaned;
   if (options?.sentenceCase) {
     const lower = cleaned.toLowerCase();
-    baseName = lower.charAt(0).toUpperCase() + lower.slice(1);
+    baseName = (lower.charAt(0).toUpperCase() + lower.slice(1))
+      .replace(/flagfootball/gi, "FlagFootball")
+      .replace(/\bifaf\b/gi, "IFAF")
+      .replace(/\blfa\b/gi, "LFA");
   }
   if (sport?.origin === "mexico" && !/\(mexicano\)$/i.test(baseName)) {
     return `${baseName} (Mexicano)`;
@@ -1322,8 +1325,9 @@ export function formatTargetSportDisplayName(
 */
 export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   id: "soccer",
-  name: "Fútbol Profesional",
+  name: "Fútbol Profesional (M)",
   sport: "Fútbol (Campo)",
+  sex: "M",
   targetEndo: 2.3,
   targetMeso: 4.8,
   targetEcto: 2.7,
@@ -1335,8 +1339,9 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   morphologicalKeys: ["Bajo pliegue abdominal (<10 mm)", "IMO > 4.4 para potencia de piernas", "Mesomorfia balanceada (~4.8)"]
 }, {
   id: "basketball",
-  name: "Baloncesto",
+  name: "Baloncesto (M)",
   sport: "Baloncesto",
+  sex: "M",
   targetEndo: 2.1,
   targetMeso: 4.2,
   targetEcto: 3.8,
@@ -1348,8 +1353,9 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   morphologicalKeys: ["Envergadura amplia superior a la talla", "Ectomorfia moderada-alta (>3.5)", "Excelente altura de banco y salto"]
 }, {
   id: "swimming",
-  name: "Natación Competitiva",
+  name: "Natación Competitiva (M)",
   sport: "Natación",
+  sex: "M",
   targetEndo: 2.4,
   targetMeso: 4.9,
   targetEcto: 3.1,
@@ -1361,8 +1367,9 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   morphologicalKeys: ["Diámetro biacromial prominente (>41 cm)", "Gran longitud de pie (>27 cm)", "Mesomorfia torácica y escapular"]
 }, {
   id: "sprint",
-  name: "Atletismo Velocidad (100m-200m)",
+  name: "Atletismo Velocidad (100m-200m) (M)",
   sport: "Velocidad",
+  sex: "M",
   targetEndo: 1.8,
   targetMeso: 5.4,
   targetEcto: 2.3,
@@ -1374,8 +1381,9 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   morphologicalKeys: ["Adiposidad mínima (<8% grasa)", "Índice M/O muy elevado (>4.8)", "Gran circunferencia de muslo y pantorrilla"]
 }, {
   id: "marathon",
-  name: "Atletismo Fondo / Maratón",
+  name: "Atletismo Fondo / Maratón (M)",
   sport: "Resistencia / Maratón",
+  sex: "M",
   targetEndo: 1.5,
   targetMeso: 3.2,
   targetEcto: 4.6,
@@ -1387,8 +1395,9 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   morphologicalKeys: ["HWR alto (>44) y cuerpo estilizado", "Mínimo peso corporal (<62 kg)", "Suma de pliegues sumamente baja"]
 }, {
   id: "weightlifting",
-  name: "Halterofilia / Levantamiento",
+  name: "Halterofilia / Levantamiento (M)",
   sport: "Halterofilia",
+  sex: "M",
   targetEndo: 3.2,
   targetMeso: 7.2,
   targetEcto: 1,
@@ -1400,8 +1409,9 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   morphologicalKeys: ["Diámetros óseos muy anchos", "Mesomorfia > 6.5", "Brazos y fémures proporcionalmente compactos"]
 }, {
   id: "gymnastics",
-  name: "Gimnasia Artística",
+  name: "Gimnasia Artística (M)",
   sport: "Gimnasia",
+  sex: "M",
   targetEndo: 1.6,
   targetMeso: 5.6,
   targetEcto: 2.2,
@@ -1413,8 +1423,9 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   morphologicalKeys: ["Estatura compacta (~160-168 cm)", "Relación fuerza-peso máxima", "Masa adiposa ultra-baja"]
 }, {
   id: "cycling",
-  name: "Ciclismo de Ruta",
+  name: "Ciclismo de Ruta (M)",
   sport: "Ciclismo",
+  sex: "M",
   targetEndo: 2,
   targetMeso: 4.2,
   targetEcto: 3.6,
@@ -2124,6 +2135,146 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   targetImoMax: 4.4,
   description: "Referencia femenina — Bádminton (Centeno, Naranjo & Guerra) (Endo 4.5 / Meso 3.4 / Ecto 2.1).",
   morphologicalKeys: ["Endo: 4.5", "Meso: 3.4", "Ecto: 2.1"]
+}, {
+  id: "m_flag_football",
+  name: "FLAGFOOTBALL (IFAF) (M)",
+  sport: "FlagFootball",
+  sex: "M",
+  targetEndo: 2.6,
+  targetMeso: 5.6,
+  targetEcto: 2.0,
+  targetFatMin: 8.5,
+  targetFatMax: 12.5,
+  targetImoMin: 4.3,
+  targetImoMax: 5.2,
+  description: "Referencia internacional IFAF masculina — FlagFootball élite (Endo 2.6 ± 1.0 / Meso 5.6 ± 1.0 / Ecto 2.0 ± 0.9 | X = -0.6 / Y = 6.6).",
+  morphologicalKeys: ["Endo: 2.6 (±1.0)", "Meso: 5.6 (±1.0)", "Ecto: 2.0 (±0.9)", "X: -0.6 / Y: 6.6"]
+}, {
+  id: "f_flag_football",
+  name: "FLAGFOOTBALL (IFAF) (F)",
+  sport: "FlagFootball",
+  sex: "F",
+  targetEndo: 4.0,
+  targetMeso: 4.8,
+  targetEcto: 1.7,
+  targetFatMin: 14,
+  targetFatMax: 19.5,
+  targetImoMin: 3.9,
+  targetImoMax: 4.6,
+  description: "Referencia internacional IFAF femenina — FlagFootball élite (Endo 4.0 ± 1.4 / Meso 4.8 ± 1.1 / Ecto 1.7 ± 1.1 | X = -2.3 / Y = 4.0).",
+  morphologicalKeys: ["Endo: 4.0 (±1.4)", "Meso: 4.8 (±1.1)", "Ecto: 1.7 (±1.1)", "X: -2.3 / Y: 4.0"]
+}, {
+  id: "mx_m_lfa_backs_defensivos",
+  name: "FÚTBOL AMERICANO (LFA) — Backs defensivos (M)",
+  sport: "Fútbol Americano",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.7,
+  targetMeso: 6.4,
+  targetEcto: 1.0,
+  targetFatMin: 9,
+  targetFatMax: 13,
+  targetImoMin: 4.6,
+  targetImoMax: 5.5,
+  description: "Profesionales mexicanos LFA — Backs defensivos (Endo 2.7 ± 0.8 / Meso 6.4 ± 0.8 / Ecto 1.0 ± 0.6).",
+  morphologicalKeys: ["Endo: 2.7 (±0.8)", "Meso: 6.4 (±0.8)", "Ecto: 1.0 (±0.6)", "Estatura: 175.5 cm"]
+}, {
+  id: "mx_m_lfa_linieros_defensivos",
+  name: "FÚTBOL AMERICANO (LFA) — Linieros defensivos (M)",
+  sport: "Fútbol Americano",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 4.6,
+  targetMeso: 7.7,
+  targetEcto: 0.4,
+  targetFatMin: 14,
+  targetFatMax: 20,
+  targetImoMin: 5.0,
+  targetImoMax: 6.2,
+  description: "Profesionales mexicanos LFA — Linieros defensivos (Endo 4.6 ± 1.6 / Meso 7.7 ± 1.2 / Ecto 0.4 ± 0.4).",
+  morphologicalKeys: ["Endo: 4.6 (±1.6)", "Meso: 7.7 (±1.2)", "Ecto: 0.4 (±0.4)", "Estatura: 183.4 cm"]
+}, {
+  id: "mx_m_lfa_apoyadores",
+  name: "FÚTBOL AMERICANO (LFA) — Apoyadores (M)",
+  sport: "Fútbol Americano",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 3.4,
+  targetMeso: 7.1,
+  targetEcto: 0.7,
+  targetFatMin: 11,
+  targetFatMax: 16,
+  targetImoMin: 4.8,
+  targetImoMax: 5.8,
+  description: "Profesionales mexicanos LFA — Apoyadores (Endo 3.4 ± 1.0 / Meso 7.1 ± 1.0 / Ecto 0.7 ± 0.4).",
+  morphologicalKeys: ["Endo: 3.4 (±1.0)", "Meso: 7.1 (±1.0)", "Ecto: 0.7 (±0.4)", "Estatura: 179.6 cm"]
+}, {
+  id: "mx_m_lfa_linieros_ofensivos",
+  name: "FÚTBOL AMERICANO (LFA) — Linieros ofensivos (M)",
+  sport: "Fútbol Americano",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 6.4,
+  targetMeso: 8.3,
+  targetEcto: 0.2,
+  targetFatMin: 18,
+  targetFatMax: 26,
+  targetImoMin: 5.2,
+  targetImoMax: 6.5,
+  description: "Profesionales mexicanos LFA — Linieros ofensivos (Endo 6.4 ± 1.3 / Meso 8.3 ± 1.3 / Ecto 0.2 ± 0.1).",
+  morphologicalKeys: ["Endo: 6.4 (±1.3)", "Meso: 8.3 (±1.3)", "Ecto: 0.2 (±0.1)", "Estatura: 185.0 cm"]
+}, {
+  id: "mx_m_lfa_mariscales_campo",
+  name: "FÚTBOL AMERICANO (LFA) — Mariscales de campo (M)",
+  sport: "Fútbol Americano",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 3.7,
+  targetMeso: 6.2,
+  targetEcto: 1.0,
+  targetFatMin: 11,
+  targetFatMax: 16,
+  targetImoMin: 4.5,
+  targetImoMax: 5.4,
+  description: "Profesionales mexicanos LFA — Mariscales de campo (Endo 3.7 ± 1.7 / Meso 6.2 ± 1.2 / Ecto 1.0 ± 0.7).",
+  morphologicalKeys: ["Endo: 3.7 (±1.7)", "Meso: 6.2 (±1.2)", "Ecto: 1.0 (±0.7)", "Estatura: 175.9 cm"]
+}, {
+  id: "mx_m_lfa_corredores",
+  name: "FÚTBOL AMERICANO (LFA) — Corredores (M)",
+  sport: "Fútbol Americano",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 3.1,
+  targetMeso: 6.6,
+  targetEcto: 0.8,
+  targetFatMin: 9.5,
+  targetFatMax: 14,
+  targetImoMin: 4.7,
+  targetImoMax: 5.6,
+  description: "Profesionales mexicanos LFA — Corredores (Endo 3.1 ± 1.2 / Meso 6.6 ± 0.7 / Ecto 0.8 ± 0.6).",
+  morphologicalKeys: ["Endo: 3.1 (±1.2)", "Meso: 6.6 (±0.7)", "Ecto: 0.8 (±0.6)", "Estatura: 173.9 cm"]
+}, {
+  id: "mx_m_lfa_receptores_abiertos",
+  name: "FÚTBOL AMERICANO (LFA) — Receptores abiertos (M)",
+  sport: "Fútbol Americano",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.7,
+  targetMeso: 5.9,
+  targetEcto: 1.4,
+  targetFatMin: 8.5,
+  targetFatMax: 12.5,
+  targetImoMin: 4.5,
+  targetImoMax: 5.3,
+  description: "Profesionales mexicanos LFA — Receptores abiertos (Endo 2.7 ± 1.0 / Meso 5.9 ± 0.6 / Ecto 1.4 ± 0.6).",
+  morphologicalKeys: ["Endo: 2.7 (±1.0)", "Meso: 5.9 (±0.6)", "Ecto: 1.4 (±0.6)", "Estatura: 177.8 cm"]
 }, ...MEXICO_SPORT_PROFILES];
 /**
 * Convierte un perfil ISAK en las posiciones de los 15 puntos anatómicos (A-N) de la grilla 2D.

@@ -101,8 +101,11 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
 
   // Compound entries that represent multiple distinct sports
   if (norm.includes('deportes de raqueta')) {
+    const names = ['Tenis', 'Bádminton', 'Squash', 'Ráquetbol'];
+    if (norm.includes('beisbol')) names.push('Béisbol');
+    if (norm.includes('criket') || norm.includes('criquet') || norm.includes('cricket')) names.push('Críquet');
     return {
-      canonicalNames: ['Tenis', 'Bádminton', 'Squash', 'Ráquetbol', 'Béisbol', 'Críquet'],
+      canonicalNames: names,
       hasMexicanTag,
     };
   }
@@ -120,6 +123,14 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
   }
 
   // Specific multi-word or disambiguated mappings (order matters!)
+  if (
+    norm.includes('flagfootball') ||
+    norm.includes('flag football') ||
+    norm.includes('futbol bandera') ||
+    norm.includes('futbol americano sin contacto')
+  ) {
+    return { canonicalNames: ['FlagFootball'], hasMexicanTag };
+  }
   if (norm.includes('futbol americano')) return { canonicalNames: ['Fútbol Americano'], hasMexicanTag };
   if (norm.includes('futbol australiano')) return { canonicalNames: ['Fútbol Australiano'], hasMexicanTag };
   if (norm.includes('futbol sala')) return { canonicalNames: ['Fútbol Sala'], hasMexicanTag };
@@ -213,7 +224,9 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
   if (norm.includes('lanzamiento') || norm.includes('lanzador') || norm.includes('jabalina')) {
     return { canonicalNames: ['Atletismo (Lanzamientos)'], hasMexicanTag };
   }
-  if (norm.includes('decatlon') || norm.includes('heptatlon') || norm.includes('pruebas combinadas')) {
+  if (norm.includes('decatlon')) return { canonicalNames: ['Decatlón'], hasMexicanTag };
+  if (norm.includes('heptatlon')) return { canonicalNames: ['Heptatlón'], hasMexicanTag };
+  if (norm.includes('pruebas combinadas')) {
     return { canonicalNames: ['Atletismo (Pruebas Combinadas)'], hasMexicanTag };
   }
   if (norm.startsWith('atletismo')) {
@@ -236,6 +249,7 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
   if (norm.includes('lacrosse')) return { canonicalNames: ['Lacrosse'], hasMexicanTag };
 
   if (norm.includes('boxeo')) return { canonicalNames: ['Boxeo'], hasMexicanTag };
+  if (norm.includes('lucha grecorromana')) return { canonicalNames: ['Lucha Grecorromana'], hasMexicanTag };
   if (norm.includes('lucha')) return { canonicalNames: ['Lucha'], hasMexicanTag };
   if (norm.includes('judo')) return { canonicalNames: ['Judo'], hasMexicanTag };
   if (norm.includes('taekwondo')) return { canonicalNames: ['Taekwondo'], hasMexicanTag };
@@ -283,7 +297,11 @@ function getCanonicalSportNamesForProfile(profile: ExtendedSportProfile): string
   if (normName.includes('velocidad')) set.add('Atletismo (Velocidad / Vallas)');
   if (normName.includes('medio fondo')) set.add('Atletismo (Medio Fondo)');
   if (normName.includes('maraton') || normName.includes('fondo')) set.add('Atletismo (Fondo / Maratón)');
-  if (normName.includes('combinadas')) set.add('Atletismo (Pruebas Combinadas)');
+  if (normName.includes('combinadas')) {
+    set.add('Atletismo (Pruebas Combinadas)');
+    if (profile.sex === 'M') set.add('Decatlón');
+    if (profile.sex === 'F') set.add('Heptatlón');
+  }
   if (normName.includes('tiro')) set.add('Tiro Deportivo');
   return Array.from(set);
 }

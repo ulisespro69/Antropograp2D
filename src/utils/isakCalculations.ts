@@ -2678,7 +2678,9 @@ export function syncLandmarksFromIsak(p: IsakProfile): Record<LandmarkId, Point2
       y: 0
     }
   };
-  const kneeY = p.tibialeLatHeight && p.tibialeLatHeight > 15 ? p.tibialeLatHeight : Number((stature * .285).toFixed(1));
+  const baseKneeY = p.tibialeLatHeight && p.tibialeLatHeight > 15 ? p.tibialeLatHeight : Number((stature * .285).toFixed(1));
+  const ankleY = Math.max(6, Math.min(10, baseKneeY * .2));
+  const kneeY = p.tibMedSphyrionTib && p.tibMedSphyrionTib > 15 ? Number((ankleY + p.tibMedSphyrionTib).toFixed(1)) : baseKneeY;
   const hipY = kneeY + (p.trochTibialeLat && p.trochTibialeLat > 15 ? p.trochTibialeLat : p.trochantericHeight && p.trochantericHeight > 40 ? p.trochantericHeight - kneeY : Number((stature * .245).toFixed(1)));
   const halfHip = (p.biiliocristal && p.biiliocristal > 10 ? p.biiliocristal : 28.84) / 2;
   const rawShoulderY = hipY + (p.sittingShoulderHeight && p.sittingShoulderHeight > 20 ? p.sittingShoulderHeight : p.sittingHeight && p.sittingHeight > 40 ? Math.max(30, p.sittingHeight - 32) : Number((stature * .33).toFixed(1)));
@@ -2696,7 +2698,6 @@ export function syncLandmarksFromIsak(p: IsakProfile): Record<LandmarkId, Point2
   const handY = elbowY - totalForearmHand * foreCos;
   const kneeX = Math.max(11, halfHip * .9);
   const ankleX = kneeX;
-  const ankleY = Math.max(6, Math.min(10, kneeY * .2));
   const footReachX = ankleX + (p.footLength && p.footLength > 12 ? p.footLength : 25.5) * .6;
   return {
     N: {

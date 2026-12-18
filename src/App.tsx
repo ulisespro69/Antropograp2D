@@ -119,6 +119,7 @@ export default function App() {
     "trochantericHeight",
     "trochTibialeLat",
     "tibialeLatHeight",
+    "tibMedSphyrionTib",
     "footLength"
   ];
   const handleIsakProfileChange = (newProfile: IsakProfile) => {

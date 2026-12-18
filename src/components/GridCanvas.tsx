@@ -408,9 +408,9 @@ export const GridCanvas = forwardRef<GridCanvasRef, GridCanvasProps>(({
         drawDimensionBadge(ctx, (sC.sx + sI.sx) / 2 - 24, (sC.sy + sI.sy) / 2, "C-I", `${p.trochTibialeLat.toFixed(1)} cm`);
         drawDimensionBadge(ctx, (sD.sx + sJ.sx) / 2 + 24, (sD.sy + sJ.sy) / 2, "D-J", `${p.trochTibialeLat.toFixed(1)} cm`);
       }
-      if (p?.tibialeLatHeight && p.tibialeLatHeight > 0) {
-        drawDimensionBadge(ctx, (sI.sx + sK.sx) / 2 - 24, (sI.sy + sK.sy) / 2, "I-K", `${p.tibialeLatHeight.toFixed(1)} cm`);
-        drawDimensionBadge(ctx, (sJ.sx + sL.sx) / 2 + 24, (sJ.sy + sL.sy) / 2, "J-L", `${p.tibialeLatHeight.toFixed(1)} cm`);
+      if (p?.tibMedSphyrionTib && p.tibMedSphyrionTib > 0) {
+        drawDimensionBadge(ctx, (sI.sx + sK.sx) / 2 - 24, (sI.sy + sK.sy) / 2, "I-K", `${p.tibMedSphyrionTib.toFixed(1)} cm`);
+        drawDimensionBadge(ctx, (sJ.sx + sL.sx) / 2 + 24, (sJ.sy + sL.sy) / 2, "J-L", `${p.tibMedSphyrionTib.toFixed(1)} cm`);
       }
       if (p?.footLength && p.footLength > 0) {
         drawDimensionBadge(ctx, (sML.sx + sK.sx) / 2, sML.sy + 18, "M", `${p.footLength.toFixed(1)} cm (Pie)`);

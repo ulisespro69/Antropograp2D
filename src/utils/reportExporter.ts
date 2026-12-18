@@ -965,9 +965,10 @@ export function buildCanonicalReportContent(data: ReportPayload) {
       if (p.sittingHeight > 0) silhouetteDimensionsRows.push(["A – C", "Altura del torso / tronco", `${effectiveDimensions.torsoHeight} cm${p.sittingHeightEstimated ? " (Talla sentado ESTIMADA)" : ""}`]);
       if (p.biiliocristal > 0) silhouetteDimensionsRows.push(["C – D", "Ancho de cadera (Biiliocristal)", `${p.biiliocristal} cm`]);
       if (p.acromialeRadiale > 0) silhouetteDimensionsRows.push(["A – E / B – F", "Longitud de brazo (Acromial–Radial)", `${p.acromialeRadiale} cm`]);
-      if (p.radialeStylion > 0) silhouetteDimensionsRows.push(["E – G / F – H", "Longitud de antebrazo (Radial–Estiloidea)", `${p.radialeStylion} cm`]);
+      const forearmHandLen = (p.radialeStylion || 0) + (p.midstylionDactylion || 0);
+      if (forearmHandLen > 0) silhouetteDimensionsRows.push(["E – G / F – H", "Longitud de antebrazo (Radial–Estiloidea) + Longitud de mano (Midstylion-Dactylion)", `${forearmHandLen.toFixed(1)} cm`]);
       if (p.trochTibialeLat > 0) silhouetteDimensionsRows.push(["C – I / D – J", "Longitud de muslo (Trocantérea–Tibial)", `${p.trochTibialeLat} cm`]);
-      if (p.tibialeLatHeight > 0) silhouetteDimensionsRows.push(["I – M / J – M", "Longitud de pierna (Tibial–Maleolar)", `${p.tibialeLatHeight} cm`]);
+      if (p.tibMedSphyrionTib > 0) silhouetteDimensionsRows.push(["I – K / J – L", "Longitud de pierna (Tib med-sphyrion tibiale)", `${Number(p.tibMedSphyrionTib.toFixed(1))} cm`]);
       if (p.footLength > 0) silhouetteDimensionsRows.push(["M – K / M – L", "Longitud del pie", `${p.footLength} cm`]);
     }
   }

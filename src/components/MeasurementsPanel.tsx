@@ -168,7 +168,9 @@ export const formatSportSentenceCase = (name: string): string => {
   return (lower.charAt(0).toUpperCase() + lower.slice(1))
     .replace(/flagfootball/gi, "FlagFootball")
     .replace(/\bifaf\b/gi, "IFAF")
-    .replace(/\blfa\b/gi, "LFA");
+    .replace(/\blfa\b/gi, "LFA")
+    .replace(/\burba\b/gi, "URBA")
+    .replace(/\bmexfut-pro\b/gi, "Mexfut-Pro");
 };
 export const normalizeAndSortSports = (sports: string[]): string[] => sports.map(formatSportSentenceCase).sort((a, b) => a.localeCompare(b, "es", {
   sensitivity: "base"
@@ -268,25 +270,25 @@ export const CORMIC_CATEGORIES: {
     name: "FlagFootball (IFAF)",
     sex: "both"
   }, {
-    name: "Fútbol Americano (LFA): Apoyadores",
+    name: "Fútbol Americano (LFA): Apoyadores (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Backs defensivos",
+    name: "Fútbol Americano (LFA): Backs defensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Corredores",
+    name: "Fútbol Americano (LFA): Corredores (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros defensivos",
+    name: "Fútbol Americano (LFA): Linieros defensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    name: "Fútbol Americano (LFA): Linieros ofensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Mariscales de campo",
+    name: "Fútbol Americano (LFA): Mariscales de campo (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Receptores abiertos",
+    name: "Fútbol Americano (LFA): Receptores abiertos (Mexicano)",
     sex: "M"
   }, {
     name: "Lanzadores",
@@ -295,7 +297,22 @@ export const CORMIC_CATEGORIES: {
     name: "Rugby (Delantero)",
     sex: "both"
   }, {
-    name: "Futbol Americano (Liniero)",
+    name: "Rugby (URBA): Centro (Interior y Exterior)",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Segunda Línea",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Tercera línea (Alas y Octavo)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (Liniero)",
     sex: "M"
   }, {
     name: "Boxeo",
@@ -383,6 +400,39 @@ export const CORMIC_CATEGORIES: {
   sports: [{
     name: "Halterofilia",
     sex: "both"
+  }, {
+    name: "Rugby (URBA): Ala",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Apertura",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Fullback / Zaguero",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Hooker / Talonador",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Medio Scrum",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Pilar (Izquierdo y Derecho)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
+    sex: "M"
   }, {
     name: "Gimnasia",
     sex: "both"
@@ -482,6 +532,9 @@ export const STATURE_CATEGORIES: {
     name: "Rugby (Delantero)",
     sex: "M"
   }, {
+    name: "Rugby (URBA): Segunda Línea",
+    sex: "M"
+  }, {
     name: "Fútbol Americano (Liniero)",
     sex: "M"
   }, {
@@ -532,25 +585,67 @@ export const STATURE_CATEGORIES: {
     name: "FlagFootball (IFAF)",
     sex: "both"
   }, {
-    name: "Fútbol Americano (LFA): Apoyadores",
+    name: "Rugby (URBA): Ala",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Backs defensivos",
+    name: "Rugby (URBA): Apertura",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Corredores",
+    name: "Rugby (URBA): Centro (Interior y Exterior)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros defensivos",
+    name: "Rugby (URBA): Fullback / Zaguero",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    name: "Rugby (URBA): Hooker / Talonador",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Mariscales de campo",
+    name: "Rugby (URBA): Pilar (Izquierdo y Derecho)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Receptores abiertos",
+    name: "Rugby (URBA): Tercera línea (Alas y Octavo)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Apoyadores (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Backs defensivos (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Corredores (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Linieros defensivos (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Linieros ofensivos (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Mariscales de campo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Receptores abiertos (Mexicano)",
     sex: "M"
   }, {
     name: "Atletismo medio fondo (800m–1,500m)",
@@ -705,6 +800,9 @@ export const STATURE_CATEGORIES: {
     name: "Gimnasia artística (suelo, anillas, barra fija, paralelas, caballo con arcos, salto)",
     sex: "M"
   }, {
+    name: "Rugby (URBA): Medio Scrum",
+    sex: "M"
+  }, {
     name: "Gimnasia artística (salto, barras asimétricas, viga de equilibrio, suelo)",
     sex: "F"
   }, {
@@ -855,6 +953,9 @@ export const LRES_CATEGORIES: {
   }, {
     name: "Fútbol",
     sex: "both"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
   }]
 }, {
   id: "mesobraquial",
@@ -866,6 +967,24 @@ export const LRES_CATEGORIES: {
   sports: [{
     name: "Natación de corta y media Distancia",
     sex: "both"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
+    sex: "M"
   }, {
     name: "FlagFootball (IFAF)",
     sex: "M"
@@ -908,7 +1027,7 @@ export const LRES_CATEGORIES: {
     name: "Rugby (Delantero)",
     sex: "both"
   }, {
-    name: "Futbol Americano (Liniero)",
+    name: "Fútbol Americano (Liniero)",
     sex: "M"
   }, {
     name: "Basquetbol (Centro-Defensa)",
@@ -975,6 +1094,9 @@ export const BRACHIAL_CATEGORIES: {
   }, {
     name: "Lucha",
     sex: "both"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
   }]
 }, {
   id: "metropico",
@@ -985,6 +1107,24 @@ export const BRACHIAL_CATEGORIES: {
   sports: [{
     name: "Natación de media y larga Distancia",
     sex: "both"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
+    sex: "M"
   }, {
     name: "Béisbol",
     sex: "M"
@@ -1014,7 +1154,7 @@ export const BRACHIAL_CATEGORIES: {
     name: "Rugby (Delantero)",
     sex: "both"
   }, {
-    name: "Futbol Americano (Liniero)",
+    name: "Fútbol Americano (Liniero)",
     sex: "M"
   }, {
     name: "Basquetbol",
@@ -1078,10 +1218,10 @@ export const LREI_CATEGORIES: {
     name: "Rugby (Extremo-jugador de campo)",
     sex: "both"
   }, {
-    name: "Futbol Australiano (Extremo-jugador de campo)",
+    name: "Fútbol Australiano (Extremo-jugador de campo)",
     sex: "M"
   }, {
-    name: "Futbol Americano (Extremo-jugador de campo)",
+    name: "Fútbol Americano (Extremo-jugador de campo)",
     sex: "M"
   }, {
     name: "Judo",
@@ -1106,10 +1246,31 @@ export const LREI_CATEGORIES: {
     name: "Rugby (Delantero)",
     sex: "both"
   }, {
-    name: "Futbol Americano (Liniero)",
+    name: "Fútbol Americano (Liniero)",
     sex: "M"
   }, {
     name: "Béisbol",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
     sex: "M"
   }]
 }, {
@@ -1189,10 +1350,13 @@ export const IRMI_CATEGORIES: {
     name: "Rugby (Extremo-jugador de campo)",
     sex: "both"
   }, {
-    name: "Futbol Australiano (Extremo-jugador de campo)",
+    name: "Rugby (URBA): Medio Scrum",
     sex: "M"
   }, {
-    name: "Futbol Americano (Extremo-jugador de campo)",
+    name: "Fútbol Australiano (Extremo-jugador de campo)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (Extremo-jugador de campo)",
     sex: "M"
   }, {
     name: "Judo",
@@ -1220,10 +1384,49 @@ export const IRMI_CATEGORIES: {
     name: "Rugby (Delantero)",
     sex: "both"
   }, {
-    name: "Futbol Americano (Liniero)",
+    name: "Rugby (URBA): Ala",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Apertura",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Fullback / Zaguero",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Hooker / Talonador",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Pilar (Izquierdo y Derecho)",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Tercera línea (Alas y Octavo)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (Liniero)",
     sex: "M"
   }, {
     name: "Béisbol",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
     sex: "M"
   }]
 }, {
@@ -1239,25 +1442,31 @@ export const IRMI_CATEGORIES: {
     name: "FlagFootball (IFAF)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Apoyadores",
+    name: "Rugby (URBA): Centro (Interior y Exterior)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Backs defensivos",
+    name: "Rugby (URBA): Segunda Línea",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Corredores",
+    name: "Fútbol Americano (LFA): Apoyadores (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros defensivos",
+    name: "Fútbol Americano (LFA): Backs defensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    name: "Fútbol Americano (LFA): Corredores (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Mariscales de campo",
+    name: "Fútbol Americano (LFA): Linieros defensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Receptores abiertos",
+    name: "Fútbol Americano (LFA): Linieros ofensivos (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Mariscales de campo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Receptores abiertos (Mexicano)",
     sex: "M"
   }, {
     name: "Salto (altura y triple salto)",
@@ -1397,6 +1606,27 @@ export const CRURAL_CATEGORIES = [{
   sports: [{
     name: "Fútbol (mediocampistas y extremos)",
     sex: "both"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
+    sex: "M"
   }, {
     name: "Fútbol americano (receptores, esquineros)",
     sex: "M"
@@ -1568,13 +1798,34 @@ export const ACROMIO_ILIAC_CATEGORIES = [{
     name: "FlagFootball (IFAF)",
     sex: "both"
   }, {
-    name: "Fútbol Americano (LFA): Backs defensivos",
+    name: "Rugby (URBA): Ala",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Corredores",
+    name: "Rugby (URBA): Centro (Interior y Exterior)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Receptores abiertos",
+    name: "Rugby (URBA): Hooker / Talonador",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Backs defensivos (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Corredores (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Americano (LFA): Receptores abiertos (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
     sex: "M"
   }, {
     name: "Boxeo",
@@ -1621,17 +1872,35 @@ export const ACROMIO_ILIAC_CATEGORIES = [{
     name: "Ballet",
     sex: "both"
   }, {
-    name: "Fútbol Americano (LFA): Apoyadores",
+    name: "Fútbol Americano (LFA): Apoyadores (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros defensivos",
+    name: "Fútbol Americano (LFA): Linieros defensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Mariscales de campo",
+    name: "Fútbol Americano (LFA): Mariscales de campo (Mexicano)",
     sex: "M"
   }, {
     name: "Rugby",
     sex: "both"
+  }, {
+    name: "Rugby (URBA): Apertura",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Fullback / Zaguero",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Medio Scrum",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Pilar (Izquierdo y Derecho)",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Segunda Línea",
+    sex: "M"
+  }, {
+    name: "Rugby (URBA): Tercera línea (Alas y Octavo)",
+    sex: "M"
   }, {
     name: "Balonmano",
     sex: "both"
@@ -1644,6 +1913,15 @@ export const ACROMIO_ILIAC_CATEGORIES = [{
   }, {
     name: "Fútbol",
     sex: "both"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
+    sex: "M"
   }, {
     name: "Taekwondo",
     sex: "both"
@@ -1671,7 +1949,7 @@ export const ACROMIO_ILIAC_CATEGORIES = [{
     name: "Ciclismo",
     sex: "both"
   }, {
-    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    name: "Fútbol Americano (LFA): Linieros ofensivos (Mexicano)",
     sex: "M"
   }, {
     name: "Gimnasia",
@@ -1780,25 +2058,28 @@ export const RELATIVE_SPAN_CATEGORIES = [{
     name: "FlagFootball (IFAF)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Apoyadores",
+    name: "Fútbol Americano (LFA): Apoyadores (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Backs defensivos",
+    name: "Fútbol Americano (LFA): Backs defensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Corredores",
+    name: "Fútbol Americano (LFA): Corredores (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros defensivos",
+    name: "Fútbol Americano (LFA): Linieros defensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Linieros ofensivos",
+    name: "Fútbol Americano (LFA): Linieros ofensivos (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Mariscales de campo",
+    name: "Fútbol Americano (LFA): Mariscales de campo (Mexicano)",
     sex: "M"
   }, {
-    name: "Fútbol Americano (LFA): Receptores abiertos",
+    name: "Fútbol Americano (LFA): Receptores abiertos (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
     sex: "M"
   }, {
     name: "Baloncesto",
@@ -1916,6 +2197,27 @@ export const FOOT_LENGTH_CATEGORIES = [{
   }, {
     name: "Fútbol (Jugadores de campo)",
     sex: "both"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Central (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Defensa Lateral (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Delantero (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Defensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Medio Ofensivo (Mexicano)",
+    sex: "M"
+  }, {
+    name: "Fútbol Profesional (Mexfut-Pro): Portero (Mexicano)",
+    sex: "M"
   }, {
     name: "CrossFit",
     sex: "both"

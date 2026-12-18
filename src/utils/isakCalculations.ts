@@ -1312,7 +1312,9 @@ export function formatTargetSportDisplayName(
     baseName = (lower.charAt(0).toUpperCase() + lower.slice(1))
       .replace(/flagfootball/gi, "FlagFootball")
       .replace(/\bifaf\b/gi, "IFAF")
-      .replace(/\blfa\b/gi, "LFA");
+      .replace(/\blfa\b/gi, "LFA")
+      .replace(/\burba\b/gi, "URBA")
+      .replace(/\bmexfut-pro\b/gi, "Mexfut-Pro");
   }
   if (sport?.origin === "mexico" && !/\(mexicano\)$/i.test(baseName)) {
     return `${baseName} (Mexicano)`;
@@ -2164,6 +2166,191 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   description: "Referencia internacional IFAF femenina — FlagFootball élite (Endo 4.0 ± 1.4 / Meso 4.8 ± 1.1 / Ecto 1.7 ± 1.1 | X = -2.3 / Y = 4.0).",
   morphologicalKeys: ["Endo: 4.0 (±1.4)", "Meso: 4.8 (±1.1)", "Ecto: 1.7 (±1.1)", "X: -2.3 / Y: 4.0"]
 }, {
+  id: "m_rugby_urba_pilar",
+  name: "RUGBY (URBA) — Pilar (Izquierdo y Derecho) (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 4.9,
+  targetMeso: 8.1,
+  targetEcto: 0.2,
+  targetFatMin: 15,
+  targetFatMax: 21,
+  targetImoMin: 5.0,
+  targetImoMax: 6.2,
+  description: "Referencia Rugby-URBA masculino — Pilar (Izquierdo y Derecho): Endo 4.9 ± 1.1 / Meso 8.1 ± 0.2 / Ecto 0.2 ± 0.2 | Est: 179.2 ± 3.2 cm, Sentado: 95.6 ± 2.5 cm, Biacr: 42.5 ± 1.7 cm, Bicr: 31.0 ± 1.6 cm.",
+  morphologicalKeys: [
+    "Endo: 4.9 (±1.1) | Meso: 8.1 (±0.2) | Ecto: 0.2 (±0.2)",
+    "Estatura: 179.2 ± 3.2 cm (176.0–182.4)",
+    "Alt. sentado: 95.6 ± 2.5 cm (IC 53.3% / IRMI 87.4%)",
+    "Biacr: 42.5 ± 1.7 / Bicr: 31.0 ± 1.6 cm (IAI 72.9%)"
+  ]
+}, {
+  id: "m_rugby_urba_hooker",
+  name: "RUGBY (URBA) — Hooker / Talonador (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 4.2,
+  targetMeso: 7.9,
+  targetEcto: 0.3,
+  targetFatMin: 13.5,
+  targetFatMax: 19,
+  targetImoMin: 5.0,
+  targetImoMax: 6.0,
+  description: "Referencia Rugby-URBA masculino — Hooker / Talonador: Endo 4.2 ± 1.0 / Meso 7.9 ± 0.7 / Ecto 0.3 ± 0.2 | Est: 173.7 ± 4.2 cm, Sentado: 93.1 ± 1.6 cm, Biacr: 42.5 ± 1.9 cm, Bicr: 29.5 ± 2.0 cm.",
+  morphologicalKeys: [
+    "Endo: 4.2 (±1.0) | Meso: 7.9 (±0.7) | Ecto: 0.3 (±0.2)",
+    "Estatura: 173.7 ± 4.2 cm (169.5–177.9)",
+    "Alt. sentado: 93.1 ± 1.6 cm (IC 53.6% / IRMI 86.6%)",
+    "Biacr: 42.5 ± 1.9 / Bicr: 29.5 ± 2.0 cm (IAI 69.4%)"
+  ]
+}, {
+  id: "m_rugby_urba_segunda_linea",
+  name: "RUGBY (URBA) — Segunda Línea (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 3.2,
+  targetMeso: 6.5,
+  targetEcto: 1.3,
+  targetFatMin: 10.5,
+  targetFatMax: 15.5,
+  targetImoMin: 4.6,
+  targetImoMax: 5.6,
+  description: "Referencia Rugby-URBA masculino — Segunda Línea: Endo 3.2 ± 1.2 / Meso 6.5 ± 1.1 / Ecto 1.3 ± 0.6 | Est: 189.3 ± 4.4 cm, Sentado: 99.1 ± 2.5 cm, Biacr: 43.1 ± 2.1 cm, Bicr: 30.9 ± 1.7 cm.",
+  morphologicalKeys: [
+    "Endo: 3.2 (±1.2) | Meso: 6.5 (±1.1) | Ecto: 1.3 (±0.6)",
+    "Estatura: 189.3 ± 4.4 cm (184.9–193.7)",
+    "Alt. sentado: 99.1 ± 2.5 cm (IC 52.4% / IRMI 91.0%)",
+    "Biacr: 43.1 ± 2.1 / Bicr: 30.9 ± 1.7 cm (IAI 71.7%)"
+  ]
+}, {
+  id: "m_rugby_urba_tercera_linea",
+  name: "RUGBY (URBA) — Tercera línea (Alas y Octavo) (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 3.2,
+  targetMeso: 6.4,
+  targetEcto: 1.3,
+  targetFatMin: 10.5,
+  targetFatMax: 15,
+  targetImoMin: 4.6,
+  targetImoMax: 5.6,
+  description: "Referencia Rugby-URBA masculino — Tercera línea (Alas y Octavo): Endo 3.2 ± 1.0 / Meso 6.4 ± 1.0 / Ecto 1.3 ± 0.6 | Est: 181.8 ± 6.1 cm, Sentado: 96.1 ± 3.9 cm, Biacr: 41.9 ± 2.0 cm, Bicr: 30.2 ± 1.9 cm.",
+  morphologicalKeys: [
+    "Endo: 3.2 (±1.0) | Meso: 6.4 (±1.0) | Ecto: 1.3 (±0.6)",
+    "Estatura: 181.8 ± 6.1 cm (175.7–187.9)",
+    "Alt. sentado: 96.1 ± 3.9 cm (IC 52.9% / IRMI 89.2%)",
+    "Biacr: 41.9 ± 2.0 / Bicr: 30.2 ± 1.9 cm (IAI 72.1%)"
+  ]
+}, {
+  id: "m_rugby_urba_medio_scrum",
+  name: "RUGBY (URBA) — Medio Scrum (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 2.7,
+  targetMeso: 6.6,
+  targetEcto: 1.0,
+  targetFatMin: 9,
+  targetFatMax: 13.5,
+  targetImoMin: 4.7,
+  targetImoMax: 5.6,
+  description: "Referencia Rugby-URBA masculino — Medio Scrum: Endo 2.7 ± 0.9 / Meso 6.6 ± 0.8 / Ecto 1.0 ± 0.5 | Est: 167.3 ± 3.9 cm, Sentado: 90.9 ± 2.3 cm, Biacr: 38.4 ± 2.7 cm, Bicr: 26.9 ± 1.3 cm.",
+  morphologicalKeys: [
+    "Endo: 2.7 (±0.9) | Meso: 6.6 (±0.8) | Ecto: 1.0 (±0.5)",
+    "Estatura: 167.3 ± 3.9 cm (163.4–171.2)",
+    "Alt. sentado: 90.9 ± 2.3 cm (IC 54.3% / IRMI 84.0%)",
+    "Biacr: 38.4 ± 2.7 / Bicr: 26.9 ± 1.3 cm (IAI 70.1%)"
+  ]
+}, {
+  id: "m_rugby_urba_apertura",
+  name: "RUGBY (URBA) — Apertura (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 3.0,
+  targetMeso: 6.1,
+  targetEcto: 1.5,
+  targetFatMin: 9.5,
+  targetFatMax: 14,
+  targetImoMin: 4.5,
+  targetImoMax: 5.4,
+  description: "Referencia Rugby-URBA masculino — Apertura: Endo 3.0 ± 0.8 / Meso 6.1 ± 1.0 / Ecto 1.5 ± 0.6 | Est: 177.4 ± 5.8 cm, Sentado: 95.0 ± 3.0 cm, Biacr: 40.8 ± 2.3 cm, Bicr: 29.0 ± 1.7 cm.",
+  morphologicalKeys: [
+    "Endo: 3.0 (±0.8) | Meso: 6.1 (±1.0) | Ecto: 1.5 (±0.6)",
+    "Estatura: 177.4 ± 5.8 cm (171.6–183.2)",
+    "Alt. sentado: 95.0 ± 3.0 cm (IC 53.6% / IRMI 86.7%)",
+    "Biacr: 40.8 ± 2.3 / Bicr: 29.0 ± 1.7 cm (IAI 71.1%)"
+  ]
+}, {
+  id: "m_rugby_urba_centro",
+  name: "RUGBY (URBA) — Centro (Interior y Exterior) (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 2.7,
+  targetMeso: 6.5,
+  targetEcto: 1.3,
+  targetFatMin: 9,
+  targetFatMax: 13.5,
+  targetImoMin: 4.7,
+  targetImoMax: 5.6,
+  description: "Referencia Rugby-URBA masculino — Centro (Interior y Exterior): Endo 2.7 ± 0.8 / Meso 6.5 ± 0.8 / Ecto 1.3 ± 0.6 | Est: 178.2 ± 4.5 cm, Sentado: 93.7 ± 2.8 cm, Biacr: 41.8 ± 1.4 cm, Bicr: 29.2 ± 1.2 cm.",
+  morphologicalKeys: [
+    "Endo: 2.7 (±0.8) | Meso: 6.5 (±0.8) | Ecto: 1.3 (±0.6)",
+    "Estatura: 178.2 ± 4.5 cm (173.7–182.7)",
+    "Alt. sentado: 93.7 ± 2.8 cm (IC 52.6% / IRMI 90.2%)",
+    "Biacr: 41.8 ± 1.4 / Bicr: 29.2 ± 1.2 cm (IAI 69.9%)"
+  ]
+}, {
+  id: "m_rugby_urba_ala",
+  name: "RUGBY (URBA) — Ala (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 2.3,
+  targetMeso: 6.2,
+  targetEcto: 1.7,
+  targetFatMin: 8,
+  targetFatMax: 12,
+  targetImoMin: 4.6,
+  targetImoMax: 5.5,
+  description: "Referencia Rugby-URBA masculino — Ala: Endo 2.3 ± 0.6 / Meso 6.2 ± 1.0 / Ecto 1.7 ± 0.9 | Est: 175.9 ± 6.9 cm, Sentado: 93.4 ± 3.5 cm, Biacr: 40.9 ± 2.1 cm, Bicr: 28.4 ± 1.0 cm.",
+  morphologicalKeys: [
+    "Endo: 2.3 (±0.6) | Meso: 6.2 (±1.0) | Ecto: 1.7 (±0.9)",
+    "Estatura: 175.9 ± 6.9 cm (169.0–182.8)",
+    "Alt. sentado: 93.4 ± 3.5 cm (IC 53.1% / IRMI 88.3%)",
+    "Biacr: 40.9 ± 2.1 / Bicr: 28.4 ± 1.0 cm (IAI 69.4%)"
+  ]
+}, {
+  id: "m_rugby_urba_fullback",
+  name: "RUGBY (URBA) — Fullback / Zaguero (M)",
+  sport: "Rugby",
+  sex: "M",
+  targetEndo: 2.3,
+  targetMeso: 5.6,
+  targetEcto: 2.0,
+  targetFatMin: 8,
+  targetFatMax: 12,
+  targetImoMin: 4.4,
+  targetImoMax: 5.2,
+  description: "Referencia Rugby-URBA masculino — Fullback / Zaguero: Endo 2.3 ± 0.8 / Meso 5.6 ± 0.8 / Ecto 2.0 ± 0.6 | Est: 180.7 ± 4.4 cm, Sentado: 96.8 ± 2.3 cm, Biacr: 40.7 ± 2.0 cm, Bicr: 28.9 ± 1.5 cm.",
+  morphologicalKeys: [
+    "Endo: 2.3 (±0.8) | Meso: 5.6 (±0.8) | Ecto: 2.0 (±0.6)",
+    "Estatura: 180.7 ± 4.4 cm (176.3–185.1)",
+    "Alt. sentado: 96.8 ± 2.3 cm (IC 53.6% / IRMI 86.7%)",
+    "Biacr: 40.7 ± 2.0 / Bicr: 28.9 ± 1.5 cm (IAI 71.0%)"
+  ]
+}, {
+  id: "m_jiu_jitsu_brasileno_elite",
+  name: "JIU-JITSU BRASILEÑO ÉLITE (M)",
+  sport: "Jiu-Jitsu Brasileño (BJJ)",
+  sex: "M",
+  targetEndo: 3.0,
+  targetMeso: 5.5,
+  targetEcto: 1.7,
+  targetFatMin: 9.5,
+  targetFatMax: 14.5,
+  targetImoMin: 4.5,
+  targetImoMax: 5.4,
+  description: "Referencia masculina — Jiu-jitsu Brasileño Élite (Endo 3.0 ± 0.8 / Meso 5.5 ± 1.0 / Ecto 1.7 ± 0.6).",
+  morphologicalKeys: ["Endo: 3.0 (±0.8)", "Meso: 5.5 (±1.0)", "Ecto: 1.7 (±0.6)"]
+}, {
   id: "mx_m_lfa_backs_defensivos",
   name: "FÚTBOL AMERICANO (LFA) — Backs defensivos (M)",
   sport: "Fútbol Americano",
@@ -2275,6 +2462,153 @@ export const SPORT_PROFILES: ExtendedSportProfile[] = [{
   targetImoMax: 5.3,
   description: "Profesionales mexicanos LFA — Receptores abiertos (Endo 2.7 ± 1.0 / Meso 5.9 ± 0.6 / Ecto 1.4 ± 0.6).",
   morphologicalKeys: ["Endo: 2.7 (±1.0)", "Meso: 5.9 (±0.6)", "Ecto: 1.4 (±0.6)", "Estatura: 177.8 cm"]
+}, {
+  id: "mx_m_mexfut_pro_delantero",
+  name: "FÚTBOL PROFESIONAL (Mexfut-Pro) — Delantero (M)",
+  sport: "Fútbol",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.2,
+  targetMeso: 5.6,
+  targetEcto: 2.1,
+  targetFatMin: 7.5,
+  targetFatMax: 11.5,
+  targetImoMin: 4.3,
+  targetImoMax: 5.2,
+  description: "Fútbol profesional mexicano Mexfut-Pro (n=64) — Delantero: Endo 2.2 ± 0.7 / Meso 5.6 ± 1.0 / Ecto 2.1 ± 0.8 | Est: 175.7 ± 6.2 cm, Masa: 74.0 ± 7.2 kg.",
+  morphologicalKeys: [
+    "Endo: 2.2 (±0.7) | Meso: 5.6 (±1.0) | Ecto: 2.1 (±0.8)",
+    "Est: 175.7 ± 6.2 cm | Sentado: 93.7 ± 3.8 cm",
+    "IC 53.3% / IRMI 87.5% / LREI 55.8% / Crural 83.7%",
+    "LRES 44.8% / IB 78.3% / IAI 68.5% / Pie 15.2%"
+  ]
+}, {
+  id: "mx_m_mexfut_pro_medio_ofensivo",
+  name: "FÚTBOL PROFESIONAL (Mexfut-Pro) — Medio Ofensivo (M)",
+  sport: "Fútbol",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.0,
+  targetMeso: 5.5,
+  targetEcto: 2.2,
+  targetFatMin: 7.5,
+  targetFatMax: 11.0,
+  targetImoMin: 4.3,
+  targetImoMax: 5.2,
+  description: "Fútbol profesional mexicano Mexfut-Pro (n=19) — Medio Ofensivo: Endo 2.0 ± 0.7 / Meso 5.5 ± 1.1 / Ecto 2.2 ± 0.8 | Est: 173.5 ± 5.4 cm, Masa: 70.4 ± 5.3 kg.",
+  morphologicalKeys: [
+    "Endo: 2.0 (±0.7) | Meso: 5.5 (±1.1) | Ecto: 2.2 (±0.8)",
+    "Est: 173.5 ± 5.4 cm | Sentado: 92.2 ± 3.4 cm",
+    "IC 53.1% / IRMI 88.2% / LREI 55.1% / Crural 83.3%",
+    "LRES 45.4% / IB 78.9% / IAI 68.2% / Pie 15.3%"
+  ]
+}, {
+  id: "mx_m_mexfut_pro_medio",
+  name: "FÚTBOL PROFESIONAL (Mexfut-Pro) — Medio (M)",
+  sport: "Fútbol",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.2,
+  targetMeso: 5.3,
+  targetEcto: 2.2,
+  targetFatMin: 7.5,
+  targetFatMax: 11.5,
+  targetImoMin: 4.3,
+  targetImoMax: 5.1,
+  description: "Fútbol profesional mexicano Mexfut-Pro (n=62) — Medio: Endo 2.2 ± 0.6 / Meso 5.3 ± 0.8 / Ecto 2.2 ± 0.8 | Est: 173.5 ± 5.7 cm, Masa: 70.7 ± 6.2 kg.",
+  morphologicalKeys: [
+    "Endo: 2.2 (±0.6) | Meso: 5.3 (±0.8) | Ecto: 2.2 (±0.8)",
+    "Est: 173.5 ± 5.7 cm | Sentado: 92.1 ± 3.7 cm",
+    "IC 53.1% / IRMI 88.4% / LREI 55.4% / Crural 83.3%",
+    "LRES 45.1% / IB 78.2% / IAI 69.2% / Pie 15.3%"
+  ]
+}, {
+  id: "mx_m_mexfut_pro_medio_defensivo",
+  name: "FÚTBOL PROFESIONAL (Mexfut-Pro) — Medio Defensivo (M)",
+  sport: "Fútbol",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.4,
+  targetMeso: 5.6,
+  targetEcto: 2.0,
+  targetFatMin: 8.0,
+  targetFatMax: 11.5,
+  targetImoMin: 4.4,
+  targetImoMax: 5.2,
+  description: "Fútbol profesional mexicano Mexfut-Pro (n=21) — Medio Defensivo: Endo 2.4 ± 0.6 / Meso 5.6 ± 0.8 / Ecto 2.0 ± 0.7 | Est: 175.0 ± 5.8 cm, Masa: 73.9 ± 5.8 kg.",
+  morphologicalKeys: [
+    "Endo: 2.4 (±0.6) | Meso: 5.6 (±0.8) | Ecto: 2.0 (±0.7)",
+    "Est: 175.0 ± 5.8 cm | Sentado: 93.5 ± 2.7 cm",
+    "IC 53.4% / IRMI 87.2% / LREI 55.4% / Crural 84.1%",
+    "LRES 45.1% / IB 77.2% / IAI 68.6% / Pie 15.3%"
+  ]
+}, {
+  id: "mx_m_mexfut_pro_defensa_central",
+  name: "FÚTBOL PROFESIONAL (Mexfut-Pro) — Defensa Central (M)",
+  sport: "Fútbol",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.2,
+  targetMeso: 5.2,
+  targetEcto: 2.5,
+  targetFatMin: 7.5,
+  targetFatMax: 11.5,
+  targetImoMin: 4.3,
+  targetImoMax: 5.1,
+  description: "Fútbol profesional mexicano Mexfut-Pro (n=48) — Defensa Central: Endo 2.2 ± 0.7 / Meso 5.2 ± 0.9 / Ecto 2.5 ± 0.9 | Est: 182.0 ± 6.0 cm, Masa: 79.4 ± 6.4 kg.",
+  morphologicalKeys: [
+    "Endo: 2.2 (±0.7) | Meso: 5.2 (±0.9) | Ecto: 2.5 (±0.9)",
+    "Est: 182.0 ± 6.0 cm | Sentado: 96.2 ± 3.5 cm",
+    "IC 52.9% / IRMI 89.2% / LREI 55.6% / Crural 85.1%",
+    "LRES 45.1% / IB 78.9% / IAI 70.0% / Pie 15.2%"
+  ]
+}, {
+  id: "mx_m_mexfut_pro_defensa_lateral",
+  name: "FÚTBOL PROFESIONAL (Mexfut-Pro) — Defensa Lateral (M)",
+  sport: "Fútbol",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.1,
+  targetMeso: 5.6,
+  targetEcto: 2.1,
+  targetFatMin: 7.5,
+  targetFatMax: 11.0,
+  targetImoMin: 4.4,
+  targetImoMax: 5.2,
+  description: "Fútbol profesional mexicano Mexfut-Pro (n=38) — Defensa Lateral: Endo 2.1 ± 0.6 / Meso 5.6 ± 0.8 / Ecto 2.1 ± 0.8 | Est: 175.9 ± 5.3 cm, Masa: 74.1 ± 6.1 kg.",
+  morphologicalKeys: [
+    "Endo: 2.1 (±0.6) | Meso: 5.6 (±0.8) | Ecto: 2.1 (±0.8)",
+    "Est: 175.9 ± 5.3 cm | Sentado: 93.7 ± 2.8 cm",
+    "IC 53.3% / IRMI 87.7% / LREI 55.8% / Crural 83.9%",
+    "LRES 45.1% / IB 79.0% / IAI 70.3% / Pie 15.3%"
+  ]
+}, {
+  id: "mx_m_mexfut_pro_portero",
+  name: "FÚTBOL PROFESIONAL (Mexfut-Pro) — Portero (M)",
+  sport: "Fútbol",
+  category: "Deporte/México (Masculino)",
+  sex: "M",
+  origin: "mexico",
+  targetEndo: 2.7,
+  targetMeso: 5.4,
+  targetEcto: 2.2,
+  targetFatMin: 8.5,
+  targetFatMax: 12.5,
+  targetImoMin: 4.4,
+  targetImoMax: 5.2,
+  description: "Fútbol profesional mexicano Mexfut-Pro (n=38) — Portero: Endo 2.7 ± 0.7 / Meso 5.4 ± 0.7 / Ecto 2.2 ± 0.6 | Est: 183.3 ± 4.2 cm, Envergadura: 186.6 ± 4.8 cm, Masa: 82.6 ± 4.9 kg.",
+  morphologicalKeys: [
+    "Endo: 2.7 (±0.7) | Meso: 5.4 (±0.7) | Ecto: 2.2 (±0.6)",
+    "Est: 183.3 ± 4.2 cm | Env: 186.6 ± 4.8 cm (101.8%)",
+    "IC 52.6% / IRMI 89.9% / LREI 56.0% / Crural 83.5%",
+    "LRES 45.4% / IB 79.5% / IAI 70.0% / Pie 15.2%"
+  ]
 }, ...MEXICO_SPORT_PROFILES];
 /**
 * Convierte un perfil ISAK en las posiciones de los 15 puntos anatómicos (A-N) de la grilla 2D.

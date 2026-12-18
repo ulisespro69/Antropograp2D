@@ -95,8 +95,11 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
   const original = (rawName || '').trim();
   if (!original) return { canonicalNames: [], hasMexicanTag: false };
 
-  const hasMexicanTag = /\(mexican[oa]\)/i.test(original);
-  const cleaned = original.replace(/\s*\(mexican[oa]\)\s*/gi, '').trim();
+  const hasMexicanTag = /\(?\bmexican[oa]\b\)?/i.test(original) || /\b(lfa|mexfut-pro)\b/i.test(original);
+  const cleaned = original
+    .replace(/\s*\(\s*mexican[oa]\s*\)\s*/gi, ' ')
+    .replace(/\s+\bmexican[oa]\b\s*$/gi, '')
+    .trim();
   const norm = stripDiacritics(cleaned);
 
   // Compound entries that represent multiple distinct sports
@@ -157,7 +160,7 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
   if (norm.includes('beisbol')) {
     return { canonicalNames: ['Béisbol'], hasMexicanTag };
   }
-  if (norm.includes('softbol')) {
+  if (norm.includes('softbol') || norm.includes('sofbol')) {
     return { canonicalNames: ['Sóftbol'], hasMexicanTag };
   }
   if (norm.includes('cestobol') || norm.includes('cestoball')) {
@@ -181,8 +184,12 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
   if (norm.includes('gimnasia trampolin')) return { canonicalNames: ['Gimnasia Trampolín'], hasMexicanTag };
   if (norm.includes('gimnasia')) return { canonicalNames: ['Gimnasia Artística'], hasMexicanTag };
 
-  if (norm.includes('halterofilia')) return { canonicalNames: ['Halterofilia'], hasMexicanTag };
-  if (norm.includes('powerlifting')) return { canonicalNames: ['Powerlifting'], hasMexicanTag };
+  if (norm.includes('halterofilia') || norm.includes('levantamiento de pesas')) {
+    return { canonicalNames: ['Halterofilia'], hasMexicanTag };
+  }
+  if (norm.includes('powerlifting') || norm.includes('levantamiento de potencia')) {
+    return { canonicalNames: ['Powerlifting'], hasMexicanTag };
+  }
   if (norm.includes('crossfit')) return { canonicalNames: ['CrossFit'], hasMexicanTag };
   if (norm.includes('strongman')) return { canonicalNames: ['Strongman'], hasMexicanTag };
 
@@ -215,7 +222,7 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
   ) {
     return { canonicalNames: ['Atletismo (Medio Fondo)'], hasMexicanTag };
   }
-  if (norm.includes('velocidad') || norm.includes('vallas')) {
+  if (norm.includes('velocidad') || norm.includes('vallas') || norm.includes('sprint')) {
     return { canonicalNames: ['Atletismo (Velocidad / Vallas)'], hasMexicanTag };
   }
   if (norm.includes('salto') || norm.includes('triple salto')) {
@@ -276,7 +283,9 @@ export function canonicalizeSportNames(rawName: string): { canonicalNames: strin
   if (norm.includes('hipica') || norm.includes('jockeys')) return { canonicalNames: ['Hípica'], hasMexicanTag };
   if (norm.includes('golf')) return { canonicalNames: ['Golf'], hasMexicanTag };
   if (norm.includes('ballet')) return { canonicalNames: ['Ballet'], hasMexicanTag };
-  if (norm.includes('tiro con arco')) return { canonicalNames: ['Tiro con Arco'], hasMexicanTag };
+  if (norm.includes('tiro con arco') || norm.includes('tiro al arco')) {
+    return { canonicalNames: ['Tiro con Arco'], hasMexicanTag };
+  }
   if (norm.includes('tiro deportivo') || norm.includes('tiro olimpico')) {
     return { canonicalNames: ['Tiro Deportivo'], hasMexicanTag };
   }
@@ -294,7 +303,10 @@ function getCanonicalSportNamesForProfile(profile: ExtendedSportProfile): string
   const normName = stripDiacritics(profile.name);
   if (normName.includes('lanzamiento')) set.add('Atletismo (Lanzamientos)');
   if (normName.includes('salto')) set.add('Atletismo (Saltos)');
-  if (normName.includes('velocidad')) set.add('Atletismo (Velocidad / Vallas)');
+  if (normName.includes('velocidad') || normName.includes('sprint')) set.add('Atletismo (Velocidad / Vallas)');
+  if (normName.includes('levantamiento de pesas')) set.add('Halterofilia');
+  if (normName.includes('levantamiento de potencia')) set.add('Powerlifting');
+  if (normName.includes('tiro al arco')) set.add('Tiro con Arco');
   if (normName.includes('medio fondo')) set.add('Atletismo (Medio Fondo)');
   if (normName.includes('maraton') || normName.includes('fondo')) set.add('Atletismo (Fondo / Maratón)');
   if (normName.includes('combinadas')) {
